@@ -11,6 +11,29 @@ const CONFIG = {
     maxDeltaSeconds: 0.05,
     maxDpr: 2,
     dustCount: 42,
+    metronome: {
+        defaultNodeIndex: 1,
+        weightNodes: [
+            {
+                id: 0,
+                key: "upper",
+                label: "Upper",
+                shortLabel: "UPPER WEIGHT",
+                tag: "1",
+                ratio: 0.36,
+                bpm: 108
+            },
+            {
+                id: 1,
+                key: "lower",
+                label: "Lower",
+                shortLabel: "LOWER WEIGHT",
+                tag: "2",
+                ratio: 0.74,
+                bpm: 72
+            }
+        ]
+    },
     levels: {
         1: {
             id: 1,
@@ -96,8 +119,26 @@ const LEVEL_ATTIC_LAYOUT = {
         { id: "regulatorWall", style: "regulator", x: 856, y: 156, r: 42 }
     ],
     pendulums: [
-        { id: "pendulumMain", pivotX: 522, pivotY: 68, length: 242, bobRadius: 22, maxAngle: 0.38, phaseOffset: 0 },
-        { id: "pendulumRight", pivotX: 936, pivotY: 68, length: 184, bobRadius: 19, maxAngle: 0.34, phaseOffset: Math.PI }
+        {
+            id: "pendulumMain",
+            isMetronome: true,
+            pivotX: 522,
+            pivotY: 68,
+            length: 242,
+            bobRadius: 22,
+            maxAngle: 0.38,
+            phaseOffset: 0
+        },
+        {
+            id: "pendulumRight",
+            isMetronome: false,
+            pivotX: 936,
+            pivotY: 68,
+            length: 184,
+            bobRadius: 19,
+            maxAngle: 0.34,
+            phaseOffset: Math.PI
+        }
     ],
     gears: [
         { x: 170, y: 432, outerRadius: 54, innerRadius: 18, teeth: 14, rotation: 0.2, speed: 0.45 },
@@ -158,6 +199,13 @@ const state = {
     pendulumPhase: 0,
     clockGearRotation: 0,
     clockCenterXRatio: 0.5,
+    metronome: {
+        activeNodeIndex: 1,
+        weightRatio: 0.74,
+        currentBpm: 72,
+        hoveredNodeIndex: -1,
+        lastDisplayedBpm: -1
+    },
     keys: {
         left: false,
         right: false,
@@ -201,6 +249,7 @@ const state = {
         btnHudSound: null,
         btnPause: null,
         btnRestart: null,
+        btnWeightNode: null,
         btnResume: null,
         btnOverlayRestart: null,
         btnOverlayMenu: null,
@@ -209,6 +258,7 @@ const state = {
         hudObjective: null,
         hudTempoDot: null,
         hudLevelBpm: null,
+        hudWeightLabel: null,
         hudFriction: null,
         hudStatusBanner: null,
         hudOverlayModal: null,
@@ -882,9 +932,119 @@ function clearInputKeys() {
     state.keys.jumpQueued = false;
 }
 
+function getMetronomePendulum() {
+    return (
+        LEVEL_ATTIC_LAYOUT.pendulums.find((p) => p.isMetronome) ||
+        LEVEL_ATTIC_LAYOUT.pendulums[0]
+    );
+}
+
+function getPendulumAngle(pendulum) {
+    return Math.sin(state.pendulumPhase + pendulum.phaseOffset) * pendulum.maxAngle;
+}
+
+function getWeightNodeWorldPos(pendulum, ratio) {
+    const angle = getPendulumAngle(pendulum);
+    const dist = pendulum.length * ratio;
+    return {
+        x: pendulum.pivotX + Math.sin(angle) * dist,
+        y: pendulum.pivotY + Math.cos(angle) * dist,
+        angle
+    };
+}
+
+function computeBpmFromWeightRatio(ratio) {
+    const fastNode = CONFIG.metronome.weightNodes[0];
+    const slowNode = CONFIG.metronome.weightNodes[1];
+    const t = clamp(
+        (ratio - fastNode.ratio) / (slowNode.ratio - fastNode.ratio),
+        0,
+        1
+    );
+    return fastNode.bpm + (slowNode.bpm - fastNode.bpm) * t;
+}
+
+function updateWeightNodeUI() {
+    const node =
+        CONFIG.metronome.weightNodes[state.metronome.activeNodeIndex] ||
+        CONFIG.metronome.weightNodes[1];
+
+    if (state.ui.btnWeightNode) {
+        state.ui.btnWeightNode.textContent = `Weight: ${node.label}`;
+    }
+    if (state.ui.hudWeightLabel) {
+        state.ui.hudWeightLabel.textContent = node.shortLabel;
+    }
+}
+
+function selectWeightNode(nodeIndex, announce = true) {
+    const node = CONFIG.metronome.weightNodes[nodeIndex];
+    if (!node) {
+        return;
+    }
+
+    state.metronome.activeNodeIndex = node.id;
+    updateWeightNodeUI();
+    playTone(node.id === 0 ? 740 : 520, 0.06, "triangle", 0.05);
+
+    if (announce && state.currentScreen === "level" && state.levelOutcome === null) {
+        showHudStatusBanner(
+            `Weight adjusted to ${node.label} Node (${node.bpm} BPM)`,
+            "info",
+            2.0
+        );
+    }
+
+    if (document.activeElement && typeof document.activeElement.blur === "function") {
+        document.activeElement.blur();
+    }
+}
+
+function toggleWeightNode() {
+    const nextIndex = state.metronome.activeNodeIndex === 0 ? 1 : 0;
+    selectWeightNode(nextIndex, true);
+}
+
+function screenToWorld(clientX, clientY) {
+    if (!state.canvas) {
+        return { x: 0, y: 0 };
+    }
+    const rect = state.canvas.getBoundingClientRect();
+    const canvasX = clientX - rect.left;
+    const canvasY = clientY - rect.top;
+    const { scale, offsetX, offsetY } = getWorldTransform(state.width, state.height);
+    return {
+        x: (canvasX - offsetX) / scale,
+        y: (canvasY - offsetY) / scale
+    };
+}
+
+function findHoveredWeightNode(worldX, worldY) {
+    const pendulum = getMetronomePendulum();
+    const hitRadius = 26;
+
+    for (const node of CONFIG.metronome.weightNodes) {
+        const pos = getWeightNodeWorldPos(pendulum, node.ratio);
+        const dist = Math.hypot(worldX - pos.x, worldY - pos.y);
+        if (dist <= hitRadius) {
+            return node.id;
+        }
+    }
+    return -1;
+}
+
 function resetLevelEntities() {
+    const defaultNode =
+        CONFIG.metronome.weightNodes[CONFIG.metronome.defaultNodeIndex] ||
+        CONFIG.metronome.weightNodes[1];
+
     state.levelGears = LEVEL_ATTIC_LAYOUT.gears.map((gear) => ({ ...gear }));
     state.landingPuffs = [];
+    state.metronome.activeNodeIndex = defaultNode.id;
+    state.metronome.weightRatio = defaultNode.ratio;
+    state.metronome.currentBpm = defaultNode.bpm;
+    state.metronome.hoveredNodeIndex = -1;
+    state.metronome.lastDisplayedBpm = -1;
     state.player.x = LEVEL_ATTIC_LAYOUT.playerSpawn.x;
     state.player.y = LEVEL_ATTIC_LAYOUT.playerSpawn.y;
     state.player.vx = 0;
@@ -897,6 +1057,7 @@ function resetLevelEntities() {
     state.player.squashX = 1;
     state.player.squashY = 1;
     clearInputKeys();
+    updateWeightNodeUI();
 }
 
 function aabbOverlaps(a, b) {
@@ -1442,21 +1603,44 @@ function drawLevelPendulums(ctx, pendulums) {
     ctx.save();
 
     for (const p of pendulums) {
-        const angle = Math.sin(state.pendulumPhase + p.phaseOffset) * p.maxAngle;
+        const angle = getPendulumAngle(p);
         const bobX = p.pivotX + Math.sin(angle) * p.length;
         const bobY = p.pivotY + Math.cos(angle) * p.length;
 
-        // Escapement pivot mount
+        // Fixed pivot ceiling mounting plate & axle
+        ctx.fillStyle = "#2b1d13";
+        ctx.strokeStyle = "rgba(229, 190, 115, 0.55)";
+        ctx.lineWidth = 1.4;
+        drawRoundedRectPath(ctx, p.pivotX - 18, p.pivotY - 8, 36, 16, 4);
+        ctx.fill();
+        ctx.stroke();
+
+        // Mounting bolts on fixed pivot
+        ctx.fillStyle = CONFIG.palette.brassLight;
+        for (const boltX of [p.pivotX - 12, p.pivotX + 12]) {
+            ctx.beginPath();
+            ctx.arc(boltX, p.pivotY, 2, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        // Escapement pivot wheel
         ctx.fillStyle = "#4b361f";
         ctx.strokeStyle = CONFIG.palette.brassLight;
-        ctx.lineWidth = 1.6;
+        ctx.lineWidth = 1.8;
         ctx.beginPath();
         ctx.arc(p.pivotX, p.pivotY + 6, 11, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
 
-        // Swing arc guide
-        ctx.strokeStyle = "rgba(229, 190, 115, 0.1)";
+        ctx.fillStyle = CONFIG.palette.brassLight;
+        ctx.beginPath();
+        ctx.arc(p.pivotX, p.pivotY + 6, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Swing arc guide & graduated tempo ticks for master metronome
+        ctx.strokeStyle = p.isMetronome
+            ? "rgba(229, 190, 115, 0.18)"
+            : "rgba(229, 190, 115, 0.1)";
         ctx.lineWidth = 1;
         ctx.setLineDash([4, 6]);
         ctx.beginPath();
@@ -1470,15 +1654,103 @@ function drawLevelPendulums(ctx, pendulums) {
         ctx.stroke();
         ctx.setLineDash([]);
 
-        // Brass rod
+        if (p.isMetronome) {
+            for (let i = -2; i <= 2; i += 1) {
+                const tickA = (i / 2) * p.maxAngle;
+                const innerR = p.length - 10;
+                const outerR = p.length + 6;
+                ctx.strokeStyle =
+                    i === 0 ? "rgba(229, 190, 115, 0.45)" : "rgba(229, 190, 115, 0.22)";
+                ctx.lineWidth = i === 0 ? 1.8 : 1;
+                ctx.beginPath();
+                ctx.moveTo(
+                    p.pivotX + Math.sin(tickA) * innerR,
+                    p.pivotY + Math.cos(tickA) * innerR
+                );
+                ctx.lineTo(
+                    p.pivotX + Math.sin(tickA) * outerR,
+                    p.pivotY + Math.cos(tickA) * outerR
+                );
+                ctx.stroke();
+            }
+        }
+
+        // Swinging brass pendulum rod
         ctx.strokeStyle = CONFIG.palette.brassMid;
-        ctx.lineWidth = 4;
+        ctx.lineWidth = p.isMetronome ? 5 : 4;
         ctx.beginPath();
         ctx.moveTo(p.pivotX, p.pivotY + 6);
         ctx.lineTo(bobX, bobY);
         ctx.stroke();
 
-        // Polished pendulum bob
+        // Master metronome: two adjustable weight nodes & visible sliding weight
+        if (p.isMetronome) {
+            for (const node of CONFIG.metronome.weightNodes) {
+                const nodePos = getWeightNodeWorldPos(p, node.ratio);
+                const isActive = state.metronome.activeNodeIndex === node.id;
+                const isHovered = state.metronome.hoveredNodeIndex === node.id;
+
+                // Outer ring highlight for clickable node
+                ctx.strokeStyle = isHovered
+                    ? "#fff0c2"
+                    : isActive
+                      ? "rgba(229, 190, 115, 0.85)"
+                      : "rgba(229, 190, 115, 0.45)";
+                ctx.lineWidth = isHovered || isActive ? 2 : 1.2;
+                ctx.beginPath();
+                ctx.arc(nodePos.x, nodePos.y, isHovered ? 12 : 9, 0, Math.PI * 2);
+                ctx.stroke();
+
+                // Node detent socket
+                ctx.fillStyle = isActive ? "#ffe39f" : "#2d2015";
+                ctx.beginPath();
+                ctx.arc(nodePos.x, nodePos.y, 4.5, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Compact node badge ("1" / "2")
+                ctx.fillStyle = isActive ? "#ffe39f" : "rgba(240, 228, 205, 0.72)";
+                ctx.font = '700 10px Georgia, "Times New Roman", serif';
+                ctx.textAlign = "left";
+                ctx.textBaseline = "middle";
+                ctx.fillText(`${node.tag}`, nodePos.x + 14, nodePos.y);
+            }
+
+            // Visible sliding brass metronome weight along rod
+            const weightDist = p.length * state.metronome.weightRatio;
+            ctx.save();
+            ctx.translate(p.pivotX, p.pivotY);
+            ctx.rotate(-angle);
+            ctx.translate(0, weightDist);
+
+            const weightGrad = ctx.createLinearGradient(-15, -13, 15, 13);
+            weightGrad.addColorStop(0, "#fae0a2");
+            weightGrad.addColorStop(0.5, CONFIG.palette.brassMid);
+            weightGrad.addColorStop(1, CONFIG.palette.brassDark);
+
+            ctx.fillStyle = weightGrad;
+            ctx.strokeStyle = "#fff0c2";
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.moveTo(-11, -13);
+            ctx.lineTo(11, -13);
+            ctx.lineTo(16, 13);
+            ctx.lineTo(-16, 13);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            // Center clasp & thumbscrew
+            ctx.fillStyle = "#261a10";
+            ctx.fillRect(-10, -2, 20, 4);
+            ctx.fillStyle = CONFIG.palette.brassLight;
+            ctx.beginPath();
+            ctx.arc(17, 0, 3.2, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.restore();
+        }
+
+        // Polished pendulum bob at rod tip
         const bobGrad = ctx.createRadialGradient(
             bobX - p.bobRadius * 0.3,
             bobY - p.bobRadius * 0.3,
@@ -1938,6 +2210,14 @@ function getFrictionState() {
 }
 
 function updateHudTelemetry() {
+    if (state.ui.hudLevelBpm) {
+        const roundedBpm = Math.round(state.metronome.currentBpm);
+        if (state.metronome.lastDisplayedBpm !== roundedBpm) {
+            state.metronome.lastDisplayedBpm = roundedBpm;
+            state.ui.hudLevelBpm.textContent = `${roundedBpm} BPM`;
+        }
+    }
+
     if (state.ui.hudFriction) {
         const friction = getFrictionState();
         if (state.lastFrictionKey !== friction.key) {
@@ -2135,7 +2415,7 @@ function checkLevelObjectivesAndHazards() {
     }
 
     for (const p of LEVEL_ATTIC_LAYOUT.pendulums) {
-        const angle = Math.sin(state.pendulumPhase + p.phaseOffset) * p.maxAngle;
+        const angle = getPendulumAngle(p);
         const bobX = p.pivotX + Math.sin(angle) * p.length;
         const bobY = p.pivotY + Math.cos(angle) * p.length;
         if (circleOverlapsRect(bobX, bobY, p.bobRadius * 0.8, state.player)) {
@@ -2150,6 +2430,29 @@ function restartLevel() {
     showHudStatusBanner("Level restarted — reach the Exit Door!", "info", 2.2);
 }
 
+function updateMetronome(dt) {
+    const targetNode =
+        CONFIG.metronome.weightNodes[state.metronome.activeNodeIndex] ||
+        CONFIG.metronome.weightNodes[1];
+
+    const ratioStep = Math.min(1, dt * 10);
+    state.metronome.weightRatio +=
+        (targetNode.ratio - state.metronome.weightRatio) * ratioStep;
+    state.metronome.currentBpm = computeBpmFromWeightRatio(state.metronome.weightRatio);
+
+    const prevPhase = state.pendulumPhase;
+    const angularSpeed = (state.metronome.currentBpm / 60) * Math.PI;
+    state.pendulumPhase += angularSpeed * dt;
+
+    // Subtle mechanical tick/tock on each center crossing
+    const prevSin = Math.sin(prevPhase);
+    const currSin = Math.sin(state.pendulumPhase);
+    if ((prevSin < 0 && currSin >= 0) || (prevSin > 0 && currSin <= 0)) {
+        const isTick = prevSin < 0 && currSin >= 0;
+        playTone(isTick ? 880 : 660, 0.028, "triangle", isTick ? 0.032 : 0.024);
+    }
+}
+
 /* -------------------------------------------------------------------------- */
 /* Core Update & Render Loop                                                  */
 /* -------------------------------------------------------------------------- */
@@ -2162,8 +2465,6 @@ function update(dt) {
     state.clockCenterXRatio +=
         (targetClockXRatio - state.clockCenterXRatio) * Math.min(1, dt * 7);
 
-    const activeConfig = CONFIG.levels[state.activeLevel] || CONFIG.levels[1];
-
     if (state.currentScreen === "level") {
         if (state.statusBannerTimer > 0) {
             state.statusBannerTimer = Math.max(0, state.statusBannerTimer - dt);
@@ -2173,8 +2474,7 @@ function update(dt) {
         }
 
         if (!state.isPaused && state.levelOutcome === null) {
-            const pendulumRate = (activeConfig.bpm / 60) * Math.PI;
-            state.pendulumPhase += pendulumRate * dt;
+            updateMetronome(dt);
 
             for (const gear of state.levelGears) {
                 gear.rotation += gear.speed * dt;
@@ -2268,6 +2568,10 @@ function showScreen(screenName) {
         clearInputKeys();
         state.isPaused = false;
         state.levelOutcome = null;
+        state.metronome.hoveredNodeIndex = -1;
+        if (state.canvas) {
+            state.canvas.classList.remove("is-pointer");
+        }
         hideHudModal();
         hideHudStatusBanner();
         updatePauseButtonUI();
@@ -2353,7 +2657,7 @@ function openLevel(levelNumber, isRestart = false) {
         state.ui.hudObjective.textContent = levelConfig.objective;
     }
     if (state.ui.hudLevelBpm) {
-        state.ui.hudLevelBpm.textContent = `${levelConfig.bpm} BPM`;
+        state.ui.hudLevelBpm.textContent = `${Math.round(state.metronome.currentBpm)} BPM`;
     }
 
     updateHudTelemetry();
@@ -2394,6 +2698,21 @@ function handleKeyDown(event) {
         }
 
         if (state.isPaused || state.levelOutcome !== null) {
+            return;
+        }
+
+        if (event.key === "1" && !event.repeat) {
+            selectWeightNode(0);
+            return;
+        }
+
+        if (event.key === "2" && !event.repeat) {
+            selectWeightNode(1);
+            return;
+        }
+
+        if ((event.key === "e" || event.key === "E") && !event.repeat) {
+            toggleWeightNode();
             return;
         }
 
@@ -2443,6 +2762,7 @@ function bindUI() {
     state.ui.btnHudSound = document.getElementById("btn-hud-sound");
     state.ui.btnPause = document.getElementById("btn-pause");
     state.ui.btnRestart = document.getElementById("btn-restart");
+    state.ui.btnWeightNode = document.getElementById("btn-weight-node");
     state.ui.btnResume = document.getElementById("btn-resume");
     state.ui.btnOverlayRestart = document.getElementById("btn-overlay-restart");
     state.ui.btnOverlayMenu = document.getElementById("btn-overlay-menu");
@@ -2451,6 +2771,7 @@ function bindUI() {
     state.ui.hudObjective = document.getElementById("hud-objective");
     state.ui.hudTempoDot = document.getElementById("hud-tempo-dot");
     state.ui.hudLevelBpm = document.getElementById("hud-level-bpm");
+    state.ui.hudWeightLabel = document.getElementById("hud-weight-label");
     state.ui.hudFriction = document.getElementById("hud-friction");
     state.ui.hudStatusBanner = document.getElementById("hud-status-banner");
     state.ui.hudOverlayModal = document.getElementById("hud-overlay-modal");
@@ -2517,6 +2838,10 @@ function bindUI() {
         state.ui.btnRestart.addEventListener("click", restartLevel);
     }
 
+    if (state.ui.btnWeightNode) {
+        state.ui.btnWeightNode.addEventListener("click", toggleWeightNode);
+    }
+
     if (state.ui.btnResume) {
         state.ui.btnResume.addEventListener("click", resumeGame);
     }
@@ -2572,6 +2897,31 @@ function handleVisibilityChange() {
     }
 }
 
+function handleCanvasPointerMove(event) {
+    if (state.currentScreen !== "level" || state.isPaused || state.levelOutcome !== null) {
+        state.metronome.hoveredNodeIndex = -1;
+        state.canvas.classList.remove("is-pointer");
+        return;
+    }
+
+    const worldPos = screenToWorld(event.clientX, event.clientY);
+    const hovered = findHoveredWeightNode(worldPos.x, worldPos.y);
+    state.metronome.hoveredNodeIndex = hovered;
+    state.canvas.classList.toggle("is-pointer", hovered !== -1);
+}
+
+function handleCanvasClick(event) {
+    if (state.currentScreen !== "level" || state.isPaused || state.levelOutcome !== null) {
+        return;
+    }
+
+    const worldPos = screenToWorld(event.clientX, event.clientY);
+    const clickedNode = findHoveredWeightNode(worldPos.x, worldPos.y);
+    if (clickedNode !== -1) {
+        selectWeightNode(clickedNode, true);
+    }
+}
+
 function init() {
     const canvas = document.getElementById("game-canvas");
     if (!canvas) {
@@ -2591,6 +2941,8 @@ function init() {
     resetLevelEntities();
     bindUI();
 
+    canvas.addEventListener("mousemove", handleCanvasPointerMove);
+    canvas.addEventListener("click", handleCanvasClick);
     window.addEventListener("resize", resizeCanvas);
     window.addEventListener("keydown", handleKeyDown);
     window.addEventListener("keyup", handleKeyUp);

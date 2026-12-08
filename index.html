@@ -219,7 +219,8 @@
               <div class="hud-badge">
                 <span class="hud-label">TEMPO</span>
                 <span id="hud-tempo-dot" class="tempo-dot" aria-hidden="true"></span>
-                <strong id="hud-level-bpm" class="hud-value">72 BPM</strong>
+                <strong id="hud-level-bpm" class="hud-value">66 BPM</strong>
+                <span id="hud-weight-label" class="hud-subvalue">LOWER WEIGHT</span>
               </div>
 
               <div class="hud-badge">
@@ -229,6 +230,9 @@
             </div>
 
             <div class="hud-controls">
+              <button id="btn-weight-node" class="hud-btn" type="button">
+                Weight: Lower
+              </button>
               <button id="btn-pause" class="hud-btn" type="button" aria-pressed="false">
                 Pause
               </button>
@@ -291,7 +295,9 @@
             <span class="hud-sep" aria-hidden="true">&bull;</span>
             <span><kbd>Space</kbd> Jump</span>
             <span class="hud-sep" aria-hidden="true">&bull;</span>
-            <span><kbd>P</kbd> Pause/Resume</span>
+            <span><kbd>1</kbd>/<kbd>2</kbd> or Click Nodes: Weight &amp; Tempo</span>
+            <span class="hud-sep" aria-hidden="true">&bull;</span>
+            <span><kbd>P</kbd> Pause</span>
             <span class="hud-sep" aria-hidden="true">&bull;</span>
             <span><kbd>R</kbd> Restart</span>
             <span class="hud-sep" aria-hidden="true">&bull;</span>

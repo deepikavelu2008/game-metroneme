@@ -69,6 +69,10 @@ body {
   height: 100%;
 }
 
+#game-canvas.is-pointer {
+  cursor: pointer;
+}
+
 /* -------------------------------------------------------------------------- */
 /* UI Overlay & Screen Transitions                                            */
 /* -------------------------------------------------------------------------- */
@@ -504,14 +508,17 @@ kbd {
 /* Gameplay HUD, Status Messages, Pause/Outcome Modal & Instructions          */
 /* -------------------------------------------------------------------------- */
 
-.ui-screen-hud {
+.ui-screen-hud,
+.ui-screen-hud.is-active {
   flex-direction: column;
   justify-content: space-between;
   align-items: stretch;
   padding: clamp(8px, 1.4vw, 14px);
+  pointer-events: none;
 }
 
 .level-hud-bar {
+  pointer-events: auto;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -741,6 +748,7 @@ kbd {
 
 /* Readable Bottom Instructions Bar */
 .hud-instructions-bar {
+  pointer-events: auto;
   align-self: center;
   display: flex;
   flex-wrap: wrap;
