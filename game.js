@@ -547,7 +547,7 @@ const LEVEL_ATTIC_LAYOUT = {
         { id: "l3GrandfatherWest", style: "grandfather", x: 236, y: 452, w: 72, h: 200 },
         { id: "l3RegulatorCenter", style: "regulator", x: 1120, y: 158, r: 66 },
         { id: "l3CuckooVaultClock", style: "cuckoo", x: 1418, y: 166, r: 48 },
-        { id: "l3RegulatorEast", style: "regulator", x: 1848, y: 156, r: 54 }
+        { id: "l3RegulatorEast", style: "regulator", x: 1848, y: 156, r: 58, isGrandmasterClock: true }
     ],
     level3Gears: [
         { x: 196, y: 310, outerRadius: 96, innerRadius: 34, teeth: 20, rotation: 0.2, speed: 0.32 },
@@ -662,7 +662,7 @@ const LEVEL_ATTIC_LAYOUT = {
         },
         { id: "l3CenterPier", type: "platform", frictionMode: "high", x: 736, y: 414, w: 220, h: 24 },
         // Central Span & Recovery -> Interconnected Mech B Lower Shuttle
-        { id: "l3RecMid1", type: "platform", frictionMode: "zero", x: 960, y: 544, w: 140, h: 24 },
+        { id: "l3RecMid1", type: "platform", frictionMode: "zero", x: 960, y: 524, w: 140, h: 24 },
         { id: "l3CentralUpper", type: "platform", frictionMode: "zero", x: 1030, y: 396, w: 200, h: 24 },
         {
             id: "l3MoveVaultLower",
@@ -851,6 +851,19 @@ const state = {
         exitWarnCooldown: 0,
         lastSignature: ""
     },
+    level3Objectives: {
+        activatePendulum: false,
+        adjustWeights: false,
+        syncFirstPlatform: false,
+        enterHighFriction: false,
+        navigateZeroFriction: false,
+        avoidCuckoos: false,
+        operateMultipleMechs: false,
+        syncFinalPlatforms: false,
+        reachGrandmasterClock: false,
+        openFinalExit: false,
+        lastSignature: ""
+    },
     player: {
         x: LEVEL_ATTIC_LAYOUT.playerSpawn.x,
         y: LEVEL_ATTIC_LAYOUT.playerSpawn.y,
@@ -907,7 +920,11 @@ const state = {
         hudWeightLabel: null,
         hudFriction: null,
         hudObjectivesPanel: null,
+        hudObjectivesTitle: null,
         hudObjectivesProgress: null,
+        objectivesListLevel1: null,
+        objectivesListLevel3: null,
+        obj3Items: [],
         objPendulum: null,
         objNodes: null,
         objPlatforms: null,
@@ -2225,6 +2242,7 @@ function selectWeightNode(nodeIndex, announce = true, mechId = state.activeMecha
         state.activeMechanismId = targetMechId;
     }
 
+    const prevSync = areLevel3PlatformsSynchronized();
     const changed = mech.activeNodeIndex !== node.id;
     mech.activeNodeIndex = node.id;
     if (node.id !== mechDef.defaultNodeIndex) {
@@ -2242,6 +2260,31 @@ function selectWeightNode(nodeIndex, announce = true, mechId = state.activeMecha
         obj.visitedNodes[node.id] = true;
         if (obj.visitedNodes[0] && obj.visitedNodes[1]) {
             obj.movedBothNodes = true;
+        }
+        updateLevel1ObjectivesUI();
+    } else if (
+        state.currentScreen === "level" &&
+        state.activeLevel === 3 &&
+        state.levelOutcome === null
+    ) {
+        const obj3 = state.level3Objectives;
+        if (targetMechId === "mechA") {
+            obj3.activatePendulum = true;
+        }
+        if (getRepositionedMechanismCount() >= 1) {
+            obj3.adjustWeights = true;
+        }
+        if (getRepositionedMechanismCount() >= 2) {
+            obj3.operateMultipleMechs = true;
+        }
+        if (!prevSync && getRepositionedMechanismCount() >= 3 && areLevel3PlatformsSynchronized()) {
+            obj3.syncFinalPlatforms = true;
+            playCuckooChime();
+            showHudStatusBanner(
+                "Final platforms synchronized (Mech B = Mech C)! Vault exit unlocked upon reaching East Door.",
+                "success",
+                2.6
+            );
         }
         updateLevel1ObjectivesUI();
     }
@@ -2509,6 +2552,17 @@ function resetLevelEntities() {
     state.level1Objectives.visitedFriction = { high: true, zero: false };
     state.level1Objectives.exitWarnCooldown = 0;
     state.level1Objectives.lastSignature = "";
+    state.level3Objectives.activatePendulum = false;
+    state.level3Objectives.adjustWeights = false;
+    state.level3Objectives.syncFirstPlatform = false;
+    state.level3Objectives.enterHighFriction = state.player.surfaceFriction === "high";
+    state.level3Objectives.navigateZeroFriction = state.player.surfaceFriction === "zero";
+    state.level3Objectives.avoidCuckoos = false;
+    state.level3Objectives.operateMultipleMechs = false;
+    state.level3Objectives.syncFinalPlatforms = false;
+    state.level3Objectives.reachGrandmasterClock = false;
+    state.level3Objectives.openFinalExit = false;
+    state.level3Objectives.lastSignature = "";
     state.player.animState = "idle";
     state.player.walkCycle = 0;
     state.player.stepDustTimer = 0;
@@ -3362,6 +3416,23 @@ function drawLevelAntiqueClocks(ctx, clocks, elapsedTime) {
             ctx.stroke();
 
             drawSmallClockHands(ctx, x, y, r * 0.78, 1);
+
+            if (clock.isGrandmasterClock) {
+                const plaqueW = 132;
+                const plaqueH = 20;
+                ctx.fillStyle = "rgba(18, 13, 9, 0.92)";
+                ctx.strokeStyle = CONFIG.palette.brassLight;
+                ctx.lineWidth = 1.4;
+                drawRoundedRectPath(ctx, x - plaqueW * 0.5, y + r + 8, plaqueW, plaqueH, 4);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.fillStyle = CONFIG.palette.brassLight;
+                ctx.font = '700 10px Georgia, "Times New Roman", serif';
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.fillText("GRANDMASTER CLOCK", x, y + r + 18.5);
+            }
         }
     }
 
@@ -4480,6 +4551,36 @@ function drawStartPoint(ctx, spawn) {
 }
 
 function drawLevelTutorialHints(ctx) {
+    if (state.activeLevel === 3) {
+        const l3Hints = [
+            { x: 430, y: 318, text: "1. Tune Mech A (1-3 or Drag) -> Ride Bridge" },
+            { x: 896, y: 344, text: "Checkpoint 1: Wait for Cuckoo & Tune Mech B" },
+            { x: 1626, y: 368, text: "Checkpoint 2: Match Mech B = Mech C Nodes -> Open Exit" },
+            { x: 1990, y: 248, text: "Grandmaster Clock Chamber: Wait for Vault Cuckoo" }
+        ];
+
+        ctx.save();
+        ctx.font = '600 11px Georgia, "Times New Roman", serif';
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        for (const hint of l3Hints) {
+            const textW = ctx.measureText(hint.text).width;
+            const boxW = textW + 18;
+            const boxH = 22;
+            ctx.fillStyle = "rgba(15, 11, 8, 0.86)";
+            ctx.strokeStyle = "rgba(229, 190, 115, 0.5)";
+            ctx.lineWidth = 1.2;
+            drawRoundedRectPath(ctx, hint.x - boxW * 0.5, hint.y - boxH * 0.5, boxW, boxH, 5);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = CONFIG.palette.ivory;
+            ctx.fillText(hint.text, hint.x, hint.y + 0.5);
+        }
+        ctx.restore();
+        return;
+    }
+
     if (!getActiveLevelConfig().showTutorialHints) {
         return;
     }
@@ -4707,9 +4808,53 @@ function updateLevel1ObjectiveItem(el, isDone) {
 
 function updateLevel1ObjectivesUI() {
     const isLevel1 = state.activeLevel === 1;
+    const isLevel3 = state.activeLevel === 3;
+    const showPanel = isLevel1 || isLevel3;
+
     if (state.ui.hudObjectivesPanel) {
-        state.ui.hudObjectivesPanel.hidden = !isLevel1;
+        state.ui.hudObjectivesPanel.hidden = !showPanel;
+        state.ui.hudObjectivesPanel.classList.toggle("is-level3", isLevel3);
     }
+    if (state.ui.objectivesListLevel1) {
+        state.ui.objectivesListLevel1.hidden = !isLevel1;
+    }
+    if (state.ui.objectivesListLevel3) {
+        state.ui.objectivesListLevel3.hidden = !isLevel3;
+    }
+    if (state.ui.hudObjectivesTitle) {
+        state.ui.hudObjectivesTitle.textContent = isLevel3 ? "VAULT OBJECTIVES" : "OBJECTIVES";
+    }
+
+    if (isLevel3) {
+        const obj3 = state.level3Objectives;
+        const flags = [
+            obj3.activatePendulum,
+            obj3.adjustWeights,
+            obj3.syncFirstPlatform,
+            obj3.enterHighFriction,
+            obj3.navigateZeroFriction,
+            obj3.avoidCuckoos,
+            obj3.operateMultipleMechs,
+            obj3.syncFinalPlatforms,
+            obj3.reachGrandmasterClock,
+            obj3.openFinalExit
+        ];
+        const signature3 = flags.map((f) => (f ? "1" : "0")).join("");
+        if (obj3.lastSignature === signature3) {
+            return;
+        }
+        obj3.lastSignature = signature3;
+
+        const doneCount3 = flags.reduce((acc, f) => acc + (f ? 1 : 0), 0);
+        if (state.ui.hudObjectivesProgress) {
+            state.ui.hudObjectivesProgress.textContent = `${doneCount3} / 10`;
+        }
+        for (let i = 0; i < state.ui.obj3Items.length; i += 1) {
+            updateLevel1ObjectiveItem(state.ui.obj3Items[i], Boolean(flags[i]));
+        }
+        return;
+    }
+
     if (!isLevel1) {
         return;
     }
@@ -4785,6 +4930,57 @@ function updateLevel1ObjectiveProgress(dt) {
     updateLevel1ObjectivesUI();
 }
 
+function updateLevel3ObjectiveProgress(dt) {
+    if (state.activeLevel !== 3) {
+        return;
+    }
+
+    const obj3 = state.level3Objectives;
+    if (state.player.onGround) {
+        const surfaceMode = state.player.surfaceFriction || state.frictionMode;
+        if (surfaceMode === "high") {
+            obj3.enterHighFriction = true;
+        } else if (surfaceMode === "zero") {
+            obj3.navigateZeroFriction = true;
+        }
+
+        if (state.player.standingPlatformId) {
+            const stoodSolid = getActiveSolids().find(
+                (solid) => solid.id === state.player.standingPlatformId
+            );
+            if (stoodSolid && stoodSolid.isMoving) {
+                obj3.syncFirstPlatform = true;
+            }
+        }
+    }
+
+    if (state.player.x >= 836) {
+        obj3.avoidCuckoos = true;
+    }
+
+    const tunedCount = getRepositionedMechanismCount();
+    if (tunedCount >= 1) {
+        obj3.adjustWeights = true;
+    }
+    if (tunedCount >= 2) {
+        obj3.operateMultipleMechs = true;
+    }
+    if (tunedCount >= 3 && areLevel3PlatformsSynchronized()) {
+        obj3.syncFinalPlatforms = true;
+    }
+    if (state.player.x >= 1740 && !obj3.reachGrandmasterClock) {
+        obj3.reachGrandmasterClock = true;
+        playCuckooChime();
+        showHudStatusBanner(
+            "Reached the Grandmaster Clock Chamber! Clear the Vault Cuckoo to exit.",
+            "info",
+            2.2
+        );
+    }
+
+    updateLevel1ObjectivesUI();
+}
+
 function updateHudTelemetry() {
     const activeMech = getMechanismState(state.activeMechanismId);
     if (state.ui.hudLevelBpm) {
@@ -4831,6 +5027,57 @@ function updateHudTelemetry() {
         } else {
             state.ui.hudObjective.textContent = `Tune all 3 mechs (${tuned}/3) & match Mech B = C nodes (${synced ? "Synced" : "Unsynced"})`;
         }
+    }
+
+    updateLevel1ObjectivesUI();
+}
+
+function updateLevel3ObjectiveProgress(dt) {
+    if (state.activeLevel !== 3) {
+        return;
+    }
+
+    const obj3 = state.level3Objectives;
+    if (state.player.onGround) {
+        const surfaceMode = state.player.surfaceFriction || state.frictionMode;
+        if (surfaceMode === "high") {
+            obj3.enterHighFriction = true;
+        } else if (surfaceMode === "zero") {
+            obj3.navigateZeroFriction = true;
+        }
+
+        if (state.player.standingPlatformId) {
+            const stoodSolid = getActiveSolids().find(
+                (solid) => solid.id === state.player.standingPlatformId
+            );
+            if (stoodSolid && stoodSolid.isMoving) {
+                obj3.syncFirstPlatform = true;
+            }
+        }
+    }
+
+    if (state.player.x >= 836) {
+        obj3.avoidCuckoos = true;
+    }
+
+    const tunedCount = getRepositionedMechanismCount();
+    if (tunedCount >= 1) {
+        obj3.adjustWeights = true;
+    }
+    if (tunedCount >= 2) {
+        obj3.operateMultipleMechs = true;
+    }
+    if (tunedCount >= 3 && areLevel3PlatformsSynchronized()) {
+        obj3.syncFinalPlatforms = true;
+    }
+    if (state.player.x >= 1740 && !obj3.reachGrandmasterClock) {
+        obj3.reachGrandmasterClock = true;
+        playCuckooChime();
+        showHudStatusBanner(
+            "Reached the Grandmaster Clock Chamber! Clear the Vault Cuckoo to exit.",
+            "info",
+            2.2
+        );
     }
 
     updateLevel1ObjectivesUI();
@@ -4979,6 +5226,9 @@ function triggerLevelSuccess() {
 
     if (state.activeLevel === 1) {
         state.level1Objectives.reachedExit = true;
+        updateLevel1ObjectivesUI();
+    } else if (state.activeLevel === 3) {
+        state.level3Objectives.openFinalExit = true;
         updateLevel1ObjectivesUI();
     }
 
@@ -5249,6 +5499,7 @@ function update(dt) {
 
             updatePlayer(dt);
             updateLevel1ObjectiveProgress(dt);
+            updateLevel3ObjectiveProgress(dt);
             checkLevelObjectivesAndHazards(dt);
         }
 
@@ -5796,7 +6047,13 @@ function bindUI() {
     state.ui.hudWeightLabel = document.getElementById("hud-weight-label");
     state.ui.hudFriction = document.getElementById("hud-friction");
     state.ui.hudObjectivesPanel = document.getElementById("hud-objectives-panel");
+    state.ui.hudObjectivesTitle = document.getElementById("hud-objectives-title");
     state.ui.hudObjectivesProgress = document.getElementById("hud-objectives-progress");
+    state.ui.objectivesListLevel1 = document.getElementById("objectives-list-level1");
+    state.ui.objectivesListLevel3 = document.getElementById("objectives-list-level3");
+    state.ui.obj3Items = Array.from({ length: 10 }, (_, idx) =>
+        document.getElementById(`obj3-${idx + 1}`)
+    );
     state.ui.objPendulum = document.getElementById("obj-pendulum");
     state.ui.objNodes = document.getElementById("obj-nodes");
     state.ui.objPlatforms = document.getElementById("obj-platforms");

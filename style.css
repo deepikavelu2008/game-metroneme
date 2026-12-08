@@ -999,7 +999,24 @@ kbd {
   -webkit-backdrop-filter: blur(5px);
 }
 
-.hud-objectives-panel[hidden] {
+.hud-objectives-panel.is-level3 {
+  top: clamp(74px, 11vh, 96px);
+  left: clamp(16px, 2vw, 28px);
+  width: min(262px, calc(100% - 24px));
+  padding: 7px 10px;
+}
+
+.hud-objectives-panel.is-level3 .objectives-list {
+  gap: 3px;
+}
+
+.hud-objectives-panel.is-level3 .obj-item {
+  font-size: 0.69rem;
+  line-height: 1.25;
+}
+
+.hud-objectives-panel[hidden],
+.objectives-list[hidden] {
   display: none;
 }
 

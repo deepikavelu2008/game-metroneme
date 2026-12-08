@@ -322,17 +322,17 @@
             aria-live="polite"
           ></div>
 
-          <!-- Level 1 Objectives Tracker -->
+          <!-- Level 1 & Level 3 Objectives Tracker -->
           <aside
             id="hud-objectives-panel"
             class="hud-objectives-panel"
-            aria-label="Level 1 Objectives"
+            aria-label="Level Objectives"
           >
             <div class="objectives-header">
-              <span class="hud-label">OBJECTIVES</span>
+              <span id="hud-objectives-title" class="hud-label">OBJECTIVES</span>
               <strong id="hud-objectives-progress" class="hud-value">0 / 5</strong>
             </div>
-            <ul class="objectives-list">
+            <ul id="objectives-list-level1" class="objectives-list">
               <li id="obj-pendulum" class="obj-item">
                 <span class="obj-check" aria-hidden="true">&#9675;</span>
                 <span>Learn pendulum operation</span>
@@ -352,6 +352,48 @@
               <li id="obj-exit" class="obj-item">
                 <span class="obj-check" aria-hidden="true">&#9675;</span>
                 <span>Reach the Exit Door</span>
+              </li>
+            </ul>
+            <ul id="objectives-list-level3" class="objectives-list" hidden>
+              <li id="obj3-1" class="obj-item">
+                <span class="obj-check" aria-hidden="true">&#9675;</span>
+                <span>1. Activate first grandmaster pendulum</span>
+              </li>
+              <li id="obj3-2" class="obj-item">
+                <span class="obj-check" aria-hidden="true">&#9675;</span>
+                <span>2. Adjust pendulum weights</span>
+              </li>
+              <li id="obj3-3" class="obj-item">
+                <span class="obj-check" aria-hidden="true">&#9675;</span>
+                <span>3. Synchronize first moving platform</span>
+              </li>
+              <li id="obj3-4" class="obj-item">
+                <span class="obj-check" aria-hidden="true">&#9675;</span>
+                <span>4. Enter high-friction chamber</span>
+              </li>
+              <li id="obj3-5" class="obj-item">
+                <span class="obj-check" aria-hidden="true">&#9675;</span>
+                <span>5. Navigate zero-friction chamber</span>
+              </li>
+              <li id="obj3-6" class="obj-item">
+                <span class="obj-check" aria-hidden="true">&#9675;</span>
+                <span>6. Avoid unsynchronized cuckoo weights</span>
+              </li>
+              <li id="obj3-7" class="obj-item">
+                <span class="obj-check" aria-hidden="true">&#9675;</span>
+                <span>7. Operate multiple mechanisms</span>
+              </li>
+              <li id="obj3-8" class="obj-item">
+                <span class="obj-check" aria-hidden="true">&#9675;</span>
+                <span>8. Synchronize final platforms (B=C)</span>
+              </li>
+              <li id="obj3-9" class="obj-item">
+                <span class="obj-check" aria-hidden="true">&#9675;</span>
+                <span>9. Reach the grandmaster clock</span>
+              </li>
+              <li id="obj3-10" class="obj-item">
+                <span class="obj-check" aria-hidden="true">&#9675;</span>
+                <span>10. Open the final exit</span>
               </li>
             </ul>
           </aside>
