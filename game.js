@@ -342,6 +342,17 @@ const state = {
     levelGears: [],
     levelSolids: [],
     landingPuffs: [],
+    level1Objectives: {
+        learnedPendulum: false,
+        movedBothNodes: false,
+        syncedPlatforms: false,
+        crossedFriction: false,
+        reachedExit: false,
+        visitedNodes: { 0: false, 1: true },
+        visitedFriction: { high: false, zero: false },
+        exitWarnCooldown: 0,
+        lastSignature: ""
+    },
     player: {
         x: LEVEL_ATTIC_LAYOUT.playerSpawn.x,
         y: LEVEL_ATTIC_LAYOUT.playerSpawn.y,
@@ -391,6 +402,13 @@ const state = {
         hudLevelBpm: null,
         hudWeightLabel: null,
         hudFriction: null,
+        hudObjectivesPanel: null,
+        hudObjectivesProgress: null,
+        objPendulum: null,
+        objNodes: null,
+        objPlatforms: null,
+        objFriction: null,
+        objExit: null,
         hudStatusBanner: null,
         hudOverlayModal: null,
         hudModalEyebrow: null,
@@ -1205,6 +1223,16 @@ function selectWeightNode(nodeIndex, announce = true) {
     state.metronome.activeNodeIndex = node.id;
     updateWeightNodeUI();
 
+    if (state.currentScreen === "level" && state.activeLevel === 1 && state.levelOutcome === null) {
+        const obj = state.level1Objectives;
+        obj.learnedPendulum = true;
+        obj.visitedNodes[node.id] = true;
+        if (obj.visitedNodes[0] && obj.visitedNodes[1]) {
+            obj.movedBothNodes = true;
+        }
+        updateLevel1ObjectivesUI();
+    }
+
     const pendulum = getMetronomePendulum();
     spawnSnapFeedback(pendulum, node);
     playTone(node.id === 0 ? 740 : 520, 0.06, "triangle", 0.05);
@@ -1372,6 +1400,15 @@ function resetLevelEntities() {
     state.player.onGround = true;
     state.player.standingPlatformId = "mainFloorLeft";
     state.player.surfaceFriction = levelCfg.frictionMode || "high";
+    state.level1Objectives.learnedPendulum = false;
+    state.level1Objectives.movedBothNodes = false;
+    state.level1Objectives.syncedPlatforms = false;
+    state.level1Objectives.crossedFriction = false;
+    state.level1Objectives.reachedExit = false;
+    state.level1Objectives.visitedNodes = { 0: false, 1: true };
+    state.level1Objectives.visitedFriction = { high: true, zero: false };
+    state.level1Objectives.exitWarnCooldown = 0;
+    state.level1Objectives.lastSignature = "";
     state.player.animState = "idle";
     state.player.walkCycle = 0;
     state.player.landTimer = 0;
@@ -2706,7 +2743,8 @@ function drawExitDoor(ctx, door, elapsedTime) {
     }
 
     // Small glowing peep window
-    ctx.fillStyle = "#f4c975";
+    const exitUnlocked = state.activeLevel !== 1 || areLevel1PreExitObjectivesComplete();
+    ctx.fillStyle = exitUnlocked ? "#f4c975" : "#5a4632";
     ctx.strokeStyle = CONFIG.palette.brassDark;
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -2724,23 +2762,23 @@ function drawExitDoor(ctx, door, elapsedTime) {
     ctx.fillRect(x + 2, y + 48, 8, 5);
     ctx.fillRect(x + 2, y + h - 28, 8, 5);
 
-    // EXIT plaque above door
-    const plaqueW = 62;
+    // EXIT / LOCKED plaque above door
+    const plaqueW = 68;
     const plaqueH = 20;
     const plaqueX = centerX - plaqueW * 0.5;
     const plaqueY = y - 28;
     ctx.fillStyle = "#1a130d";
-    ctx.strokeStyle = CONFIG.palette.brassLight;
+    ctx.strokeStyle = exitUnlocked ? CONFIG.palette.brassLight : "#b87a52";
     ctx.lineWidth = 1.4;
     drawRoundedRectPath(ctx, plaqueX, plaqueY, plaqueW, plaqueH, 4);
     ctx.fill();
     ctx.stroke();
 
-    ctx.fillStyle = CONFIG.palette.brassLight;
+    ctx.fillStyle = exitUnlocked ? CONFIG.palette.brassLight : "#e6a77e";
     ctx.font = '700 11px Georgia, "Times New Roman", serif';
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText("EXIT", centerX, plaqueY + plaqueH * 0.53);
+    ctx.fillText(exitUnlocked ? "EXIT" : "LOCKED", centerX, plaqueY + plaqueH * 0.53);
 
     ctx.restore();
 }
@@ -3025,6 +3063,127 @@ function getFrictionState() {
     };
 }
 
+function areLevel1PreExitObjectivesComplete() {
+    const obj = state.level1Objectives;
+    return (
+        obj.learnedPendulum &&
+        obj.movedBothNodes &&
+        obj.syncedPlatforms &&
+        obj.crossedFriction
+    );
+}
+
+function getNextLevel1ObjectiveLabel() {
+    const obj = state.level1Objectives;
+    if (!obj.learnedPendulum) {
+        return "Learn pendulum (slide weight 1/2)";
+    }
+    if (!obj.movedBothNodes) {
+        return "Move weight between both nodes";
+    }
+    if (!obj.syncedPlatforms) {
+        return "Ride a synchronized moving platform";
+    }
+    if (!obj.crossedFriction) {
+        return "Cross into Zero-Friction section";
+    }
+    if (!obj.reachedExit) {
+        return "Reach the Exit Door!";
+    }
+    return "All Level 1 Objectives Complete!";
+}
+
+function updateLevel1ObjectiveItem(el, isDone) {
+    if (!el) {
+        return;
+    }
+    el.classList.toggle("is-done", isDone);
+    const check = el.querySelector(".obj-check");
+    if (check) {
+        check.textContent = isDone ? "✓" : "○";
+    }
+}
+
+function updateLevel1ObjectivesUI() {
+    const isLevel1 = state.activeLevel === 1;
+    if (state.ui.hudObjectivesPanel) {
+        state.ui.hudObjectivesPanel.hidden = !isLevel1;
+    }
+    if (!isLevel1) {
+        return;
+    }
+
+    const obj = state.level1Objectives;
+    const signature = [
+        obj.learnedPendulum ? 1 : 0,
+        obj.movedBothNodes ? 1 : 0,
+        obj.syncedPlatforms ? 1 : 0,
+        obj.crossedFriction ? 1 : 0,
+        obj.reachedExit ? 1 : 0
+    ].join("");
+
+    if (obj.lastSignature === signature) {
+        return;
+    }
+    obj.lastSignature = signature;
+
+    const doneCount =
+        (obj.learnedPendulum ? 1 : 0) +
+        (obj.movedBothNodes ? 1 : 0) +
+        (obj.syncedPlatforms ? 1 : 0) +
+        (obj.crossedFriction ? 1 : 0) +
+        (obj.reachedExit ? 1 : 0);
+
+    if (state.ui.hudObjectivesProgress) {
+        state.ui.hudObjectivesProgress.textContent = `${doneCount} / 5`;
+    }
+
+    updateLevel1ObjectiveItem(state.ui.objPendulum, obj.learnedPendulum);
+    updateLevel1ObjectiveItem(state.ui.objNodes, obj.movedBothNodes);
+    updateLevel1ObjectiveItem(state.ui.objPlatforms, obj.syncedPlatforms);
+    updateLevel1ObjectiveItem(state.ui.objFriction, obj.crossedFriction);
+    updateLevel1ObjectiveItem(state.ui.objExit, obj.reachedExit);
+
+    if (state.ui.hudObjective && state.levelOutcome === null) {
+        state.ui.hudObjective.textContent = getNextLevel1ObjectiveLabel();
+    }
+}
+
+function updateLevel1ObjectiveProgress(dt) {
+    if (state.activeLevel !== 1) {
+        return;
+    }
+
+    const obj = state.level1Objectives;
+    if (obj.exitWarnCooldown > 0) {
+        obj.exitWarnCooldown = Math.max(0, obj.exitWarnCooldown - dt);
+    }
+
+    if (state.player.onGround) {
+        const surfaceMode = state.player.surfaceFriction || state.frictionMode;
+        if (surfaceMode === "high") {
+            obj.visitedFriction.high = true;
+        } else if (surfaceMode === "zero") {
+            obj.visitedFriction.zero = true;
+        }
+
+        if (obj.visitedFriction.high && obj.visitedFriction.zero) {
+            obj.crossedFriction = true;
+        }
+
+        if (state.player.standingPlatformId) {
+            const stoodSolid = getActiveSolids().find(
+                (solid) => solid.id === state.player.standingPlatformId
+            );
+            if (stoodSolid && stoodSolid.isMoving) {
+                obj.syncedPlatforms = true;
+            }
+        }
+    }
+
+    updateLevel1ObjectivesUI();
+}
+
 function updateHudTelemetry() {
     if (state.ui.hudLevelBpm) {
         const roundedBpm = Math.round(state.metronome.currentBpm);
@@ -3048,6 +3207,8 @@ function updateHudTelemetry() {
         const onBeat = !state.isPaused && Math.abs(Math.sin(state.pendulumPhase)) < 0.28;
         state.ui.hudTempoDot.classList.toggle("is-beat", onBeat);
     }
+
+    updateLevel1ObjectivesUI();
 }
 
 function showHudStatusBanner(message, variant = "info", duration = 2.6) {
@@ -3183,6 +3344,11 @@ function triggerLevelSuccess() {
     clearInputKeys();
     updatePauseButtonUI();
 
+    if (state.activeLevel === 1) {
+        state.level1Objectives.reachedExit = true;
+        updateLevel1ObjectivesUI();
+    }
+
     if (state.ui.hudObjective) {
         state.ui.hudObjective.textContent = "Exit Door Reached!";
     }
@@ -3191,13 +3357,23 @@ function triggerLevelSuccess() {
     playTone(659.25, 0.14, "sine", 0.08, 0.1);
     playTone(783.99, 0.24, "sine", 0.09, 0.2);
 
-    showHudStatusBanner("SUCCESS! You reached the attic exit door.", "success", 0);
-    showHudModal(
+    const isLevel1 = state.activeLevel === 1;
+    const eyebrow = isLevel1 ? "LEVEL 1 VICTORY" : "CHAPTER COMPLETE";
+    const title = isLevel1
+        ? "THE CLOCKMAKER'S ATTIC COMPLETE"
+        : "Success!";
+    const message = isLevel1
+        ? "All 5 Level 1 objectives completed! You mastered pendulum timing, moving platforms, and friction control."
+        : "You navigated the clockmaker's attic and reached the Exit Door.";
+
+    showHudStatusBanner(
+        isLevel1
+            ? "LEVEL 1 VICTORY! All objectives completed."
+            : "SUCCESS! You reached the attic exit door.",
         "success",
-        "CHAPTER COMPLETE",
-        "Success!",
-        "You navigated the clockmaker's attic and reached the Exit Door."
+        0
     );
+    showHudModal("success", eyebrow, title, message);
 }
 
 function triggerLevelFailure(reason) {
@@ -3228,8 +3404,20 @@ function triggerLevelFailure(reason) {
 
 function checkLevelObjectivesAndHazards() {
     if (aabbOverlaps(state.player, LEVEL_ATTIC_LAYOUT.exitDoor)) {
-        triggerLevelSuccess();
-        return;
+        if (state.activeLevel === 1 && !areLevel1PreExitObjectivesComplete()) {
+            if (state.level1Objectives.exitWarnCooldown <= 0) {
+                state.level1Objectives.exitWarnCooldown = 2.0;
+                playTone(240, 0.07, "triangle", 0.04);
+                showHudStatusBanner(
+                    `Exit locked — ${getNextLevel1ObjectiveLabel()}`,
+                    "info",
+                    2.0
+                );
+            }
+        } else {
+            triggerLevelSuccess();
+            return;
+        }
     }
 
     if (state.player.y > WORLD.height) {
@@ -3334,6 +3522,7 @@ function update(dt) {
             }
 
             updatePlayer(dt);
+            updateLevel1ObjectiveProgress(dt);
             checkLevelObjectivesAndHazards();
         }
 
@@ -3509,12 +3698,14 @@ function openLevel(levelNumber, isRestart = false) {
         state.ui.hudLevelTitle.textContent = levelConfig.title;
     }
     if (state.ui.hudObjective) {
-        state.ui.hudObjective.textContent = levelConfig.objective;
+        state.ui.hudObjective.textContent =
+            levelConfig.id === 1 ? getNextLevel1ObjectiveLabel() : levelConfig.objective;
     }
     if (state.ui.hudLevelBpm) {
         state.ui.hudLevelBpm.textContent = `${Math.round(state.metronome.currentBpm)} BPM`;
     }
 
+    updateLevel1ObjectivesUI();
     updateHudTelemetry();
 
     if (document.activeElement && typeof document.activeElement.blur === "function") {
@@ -3631,6 +3822,13 @@ function bindUI() {
     state.ui.hudLevelBpm = document.getElementById("hud-level-bpm");
     state.ui.hudWeightLabel = document.getElementById("hud-weight-label");
     state.ui.hudFriction = document.getElementById("hud-friction");
+    state.ui.hudObjectivesPanel = document.getElementById("hud-objectives-panel");
+    state.ui.hudObjectivesProgress = document.getElementById("hud-objectives-progress");
+    state.ui.objPendulum = document.getElementById("obj-pendulum");
+    state.ui.objNodes = document.getElementById("obj-nodes");
+    state.ui.objPlatforms = document.getElementById("obj-platforms");
+    state.ui.objFriction = document.getElementById("obj-friction");
+    state.ui.objExit = document.getElementById("obj-exit");
     state.ui.hudStatusBanner = document.getElementById("hud-status-banner");
     state.ui.hudOverlayModal = document.getElementById("hud-overlay-modal");
     state.ui.hudModalEyebrow = document.getElementById("hud-modal-eyebrow");

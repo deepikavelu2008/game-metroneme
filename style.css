@@ -795,10 +795,10 @@ kbd {
 .hud-objectives-panel {
   pointer-events: auto;
   position: absolute;
-  top: 66px;
-  right: clamp(8px, 1.4vw, 14px);
-  width: min(268px, calc(100% - 24px));
-  padding: 9px 12px;
+  top: clamp(210px, 33vh, 264px);
+  left: clamp(44px, 3.8vw, 54px);
+  width: min(248px, calc(100% - 24px));
+  padding: 8px 11px;
   border-radius: 8px;
   border: 1px solid rgba(182, 137, 66, 0.4);
   background: rgba(14, 10, 8, 0.8);
