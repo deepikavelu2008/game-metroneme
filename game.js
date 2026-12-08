@@ -425,19 +425,19 @@ const LEVEL_ATTIC_LAYOUT = {
             frictionMode: "zero",
             mechanismId: "mechB",
             isMoving: true,
-            baseX: 782,
+            baseX: 770,
             baseY: 392,
             ampX: 0,
             ampY: 58,
             phaseOffset: Math.PI * 0.4,
-            x: 782,
+            x: 770,
             y: 392,
-            w: 136,
+            w: 122,
             h: 22,
             dx: 0,
             dy: 0
         },
-        { id: "l2HighBridge", type: "platform", frictionMode: "high", x: 876, y: 404, w: 128, h: 24 },
+        { id: "l2HighBridge", type: "platform", frictionMode: "high", x: 904, y: 404, w: 112, h: 24 },
         { id: "l2Recovery1", type: "platform", frictionMode: "high", x: 944, y: 544, w: 156, h: 24 },
         { id: "l2Recovery2", type: "platform", frictionMode: "high", x: 1094, y: 444, w: 140, h: 24 },
         { id: "l2ExitLedge", type: "platform", frictionMode: "zero", x: 1012, y: 330, w: 232, h: 26 }
@@ -2117,8 +2117,8 @@ function resetLevelEntities() {
         levelCfg.id === 1
             ? LEVEL_ATTIC_LAYOUT.level1Solids
             : levelCfg.id === 2
-              ? LEVEL_ATTIC_LAYOUT.level2Solids
-              : LEVEL_ATTIC_LAYOUT.solids;
+                ? LEVEL_ATTIC_LAYOUT.level2Solids
+                : LEVEL_ATTIC_LAYOUT.solids;
 
     state.levelSolids = sourceSolids.map((solid) => ({
         ...solid,
@@ -2237,10 +2237,30 @@ function drawRoundedRectPath(ctx, x, y, w, h, radius) {
     ctx.closePath();
 }
 
-function resolvePlayerCollisions(axis) {
+function clampPlayerToRoomBounds() {
+    const player = state.player;
+    const minX = 36;
+    const maxX = WORLD.width - 36 - player.w;
+    const minY = 68;
+
+    if (player.x < minX) {
+        player.x = minX;
+        if (player.vx < 0) player.vx = 0;
+    } else if (player.x > maxX) {
+        player.x = maxX;
+        if (player.vx > 0) player.vx = 0;
+    }
+
+    if (player.y < minY) {
+        player.y = minY;
+        if (player.vy < 0) player.vy = 0;
+    }
+}
+
+function resolvePlayerCollisions(axis, ignoredSolidId = null) {
     const player = state.player;
     for (const solid of getActiveSolids()) {
-        if (!aabbOverlaps(player, solid)) {
+        if (solid.id === ignoredSolidId || !aabbOverlaps(player, solid)) {
             continue;
         }
 
@@ -2249,6 +2269,10 @@ function resolvePlayerCollisions(axis) {
                 player.x = solid.x - player.w;
             } else if (player.vx < 0) {
                 player.x = solid.x + solid.w;
+            } else {
+                const overlapLeft = player.x + player.w - solid.x;
+                const overlapRight = solid.x + solid.w - player.x;
+                player.x = overlapLeft <= overlapRight ? solid.x - player.w : solid.x + solid.w;
             }
             player.vx = 0;
         } else if (axis === "y") {
@@ -2261,9 +2285,21 @@ function resolvePlayerCollisions(axis) {
             } else if (player.vy < 0) {
                 player.y = solid.y + solid.h;
                 player.vy = 0;
+            } else {
+                const overlapTop = player.y + player.h - solid.y;
+                const overlapBottom = solid.y + solid.h - player.y;
+                if (overlapTop <= overlapBottom) {
+                    player.y = solid.y - player.h;
+                    player.onGround = true;
+                    player.standingPlatformId = solid.id;
+                    player.surfaceFriction = solid.frictionMode || state.frictionMode;
+                } else {
+                    player.y = solid.y + solid.h;
+                }
             }
         }
     }
+    clampPlayerToRoomBounds();
 }
 
 function resolveCuckooObstacleCollisions(axis) {
@@ -2295,10 +2331,12 @@ function resolveCuckooObstacleCollisions(axis) {
                 player.x = playerCenter < boxCenter ? box.x - player.w : box.x + box.w;
             }
             player.vx = 0;
+            resolvePlayerCollisions("x");
         } else if (axis === "y") {
             if (player.vy < 0) {
                 player.y = box.y + box.h;
                 player.vy = 0;
+                resolvePlayerCollisions("y");
             } else {
                 // Push safely to nearest clear side so descending weight never traps the player
                 const playerCenter = player.x + player.w * 0.5;
@@ -2321,14 +2359,17 @@ function resolveCuckooObstacleCollisions(axis) {
 }
 
 function detectGround(player) {
-    const probe = {
-        x: player.x + 1,
-        y: player.y + 1,
-        w: player.w - 2,
-        h: player.h
+    const footProbe = {
+        x: player.x + 2,
+        y: player.y + player.h - 1,
+        w: player.w - 4,
+        h: 3
     };
     for (const solid of getActiveSolids()) {
-        if (aabbOverlaps(probe, solid)) {
+        if (solid.type === "wall") {
+            continue;
+        }
+        if (player.y + player.h <= solid.y + 6 && aabbOverlaps(footProbe, solid)) {
             player.standingPlatformId = solid.id;
             player.surfaceFriction = solid.frictionMode || state.frictionMode;
             return true;
@@ -2340,32 +2381,61 @@ function detectGround(player) {
 
 function updateMovingPlatforms(dt = 0) {
     let isRidingActive = false;
+    const player = state.player;
 
     for (const solid of getActiveSolids()) {
         if (!solid.isMoving) {
             continue;
         }
 
+        const prevX = solid.x;
+        const prevY = solid.y;
         const drivePhase =
             state.activeLevel === 2 && solid.mechanismId
                 ? getMechanismState(solid.mechanismId).phase
                 : state.pendulumPhase;
         const wave = Math.sin(drivePhase + (solid.phaseOffset || 0));
-        const nextX = solid.baseX + wave * (solid.ampX || 0);
-        const nextY = solid.baseY + wave * (solid.ampY || 0);
-        solid.dx = nextX - solid.x;
-        solid.dy = nextY - solid.y;
+        const rawNextX = solid.baseX + wave * (solid.ampX || 0);
+        const rawNextY = solid.baseY + wave * (solid.ampY || 0);
+        const nextX = clamp(rawNextX, 36, WORLD.width - 36 - solid.w);
+        const nextY = clamp(rawNextY, 68, 652 - solid.h);
+        solid.dx = nextX - prevX;
+        solid.dy = nextY - prevY;
         solid.x = nextX;
         solid.y = nextY;
 
-        const isRiding =
-            state.player.onGround && state.player.standingPlatformId === solid.id;
+        const isRiding = player.onGround && player.standingPlatformId === solid.id;
         if (isRiding) {
             isRidingActive = true;
-            state.player.x += solid.dx;
-            state.player.y += solid.dy;
-            resolvePlayerCollisions("x");
-            resolvePlayerCollisions("y");
+            player.x += solid.dx;
+            player.y += solid.dy;
+            resolvePlayerCollisions("x", solid.id);
+            resolvePlayerCollisions("y", solid.id);
+            resolveCuckooObstacleCollisions("x");
+        } else if (aabbOverlaps(player, solid)) {
+            // Sweeping moving platform contacted an air/adjacent player cleanly
+            if (player.y + player.h - 6 <= prevY && player.vy >= 0) {
+                player.y = solid.y - player.h;
+                player.vy = 0;
+                player.onGround = true;
+                player.standingPlatformId = solid.id;
+                player.surfaceFriction = solid.frictionMode || state.frictionMode;
+            } else if (solid.dy > 0 && player.y >= prevY + solid.h - 6) {
+                player.y = solid.y + solid.h;
+                if (player.vy < 0) player.vy = 0;
+            } else if (solid.dx > 0) {
+                player.x = solid.x + solid.w;
+                if (player.vx < 0) player.vx = 0;
+            } else if (solid.dx < 0) {
+                player.x = solid.x - player.w;
+                if (player.vx > 0) player.vx = 0;
+            } else {
+                const overlapLeft = player.x + player.w - solid.x;
+                const overlapRight = solid.x + solid.w - player.x;
+                player.x = overlapLeft <= overlapRight ? solid.x - player.w : solid.x + solid.w;
+            }
+            resolvePlayerCollisions("x", solid.id);
+            resolvePlayerCollisions("y", solid.id);
         }
 
         const motion = Math.abs(solid.dx) > Math.abs(solid.dy) ? solid.dx : solid.dy;
@@ -2378,6 +2448,8 @@ function updateMovingPlatforms(dt = 0) {
             state.platformPrevVelSign[solid.id] = velSign;
         }
     }
+
+    clampPlayerToRoomBounds();
 
     if (isRidingActive && dt > 0) {
         state.platformGlideSoundTimer += dt;
@@ -2452,7 +2524,7 @@ function updateLandingPuffs(dt) {
         }
         puff.x += puff.vx * dt;
         puff.y += puff.vy * dt;
-        puff.vx *= 0.92;
+        puff.vx *= Math.pow(0.015, dt);
     }
 }
 
@@ -2465,7 +2537,7 @@ function updatePlayer(dt) {
     // Horizontal acceleration and deceleration using active surface friction
     const activeProfile =
         CONFIG.frictionProfiles[
-            player.onGround ? player.surfaceFriction || state.frictionMode : state.frictionMode
+        player.onGround ? player.surfaceFriction || state.frictionMode : state.frictionMode
         ] || CONFIG.frictionProfiles.high;
 
     if (moveDir !== 0) {
@@ -2479,9 +2551,10 @@ function updatePlayer(dt) {
 
     // Single-jump only when grounded (prevents double jumping)
     if (state.keys.jumpQueued) {
-        if (player.onGround) {
+        if (player.onGround && player.vy >= -0.001) {
             player.vy = -player.jumpVelocity;
             player.onGround = false;
+            player.standingPlatformId = null;
             player.landTimer = 0;
             player.squashX = 0.86;
             player.squashY = 1.16;
@@ -2519,6 +2592,8 @@ function updatePlayer(dt) {
     if (steps === 1 && stepDx === 0 && stepDy === 0) {
         resolveCuckooObstacleCollisions("x");
     }
+
+    clampPlayerToRoomBounds();
 
     if (!player.onGround && player.vy >= 0) {
         player.onGround = detectGround(player);
@@ -3038,8 +3113,8 @@ function drawLevelPendulums(ctx, pendulums) {
         ctx.strokeStyle = isSelectedMech
             ? mechDef.accentGlow
             : p.isMetronome
-              ? "rgba(229, 190, 115, 0.22)"
-              : "rgba(229, 190, 115, 0.1)";
+                ? "rgba(229, 190, 115, 0.22)"
+                : "rgba(229, 190, 115, 0.1)";
         ctx.lineWidth = isSelectedMech ? 1.4 : 1;
         ctx.setLineDash([4, 6]);
         ctx.beginPath();
@@ -3121,8 +3196,8 @@ function drawLevelPendulums(ctx, pendulums) {
                 ctx.strokeStyle = isHovered
                     ? "#fff6d6"
                     : isActive
-                      ? accentColor
-                      : "rgba(229, 190, 115, 0.52)";
+                        ? accentColor
+                        : "rgba(229, 190, 115, 0.52)";
                 ctx.lineWidth = isHovered || isActive ? 2.2 : 1.4;
                 ctx.beginPath();
                 ctx.arc(nodePos.x, nodePos.y, isHovered ? 12 : 9.5, 0, Math.PI * 2);
@@ -3259,17 +3334,17 @@ function drawCuckooObstacles(ctx, obstacles) {
         const obsState = isActiveLevel
             ? getCuckooObstacleState(obs, state.cuckooClockTime)
             : {
-                  phase: "inactive",
-                  cycleProgress: 0,
-                  progress: 0,
-                  isBlocking: false,
-                  rect: {
-                      x: obs.anchorX - obs.weightW * 0.5,
-                      y: obs.raisedY,
-                      w: obs.weightW,
-                      h: obs.weightH
-                  }
-              };
+                phase: "inactive",
+                cycleProgress: 0,
+                progress: 0,
+                isBlocking: false,
+                rect: {
+                    x: obs.anchorX - obs.weightW * 0.5,
+                    y: obs.raisedY,
+                    w: obs.weightW,
+                    h: obs.weightH
+                }
+            };
         const box = obsState.rect;
         const isWarning = isActiveLevel && obsState.phase === "warning";
         const isBlocking =
@@ -3326,10 +3401,10 @@ function drawCuckooObstacles(ctx, obstacles) {
         ctx.strokeStyle = !isActiveLevel
             ? "rgba(182, 137, 66, 0.35)"
             : isWarning
-              ? "#ffaa5c"
-              : obsState.phase === "safe"
-                ? "#8dc48a"
-                : CONFIG.palette.brassLight;
+                ? "#ffaa5c"
+                : obsState.phase === "safe"
+                    ? "#8dc48a"
+                    : CONFIG.palette.brassLight;
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.moveTo(obs.anchorX, hy - 12);
@@ -3345,10 +3420,10 @@ function drawCuckooObstacles(ctx, obstacles) {
         ctx.fillStyle = !isActiveLevel
             ? "rgba(180, 165, 140, 0.45)"
             : isWarning
-              ? "#ff9e52"
-              : isBlocking
-                ? "#cf766b"
-                : "#8dc48a";
+                ? "#ff9e52"
+                : isBlocking
+                    ? "#cf766b"
+                    : "#8dc48a";
         ctx.beginPath();
         ctx.arc(obs.anchorX, hy + 8, 4, 0, Math.PI * 2);
         ctx.fill();
@@ -3359,17 +3434,17 @@ function drawCuckooObstacles(ctx, obstacles) {
         ctx.fillStyle = !isActiveLevel
             ? "rgba(220, 205, 180, 0.52)"
             : isWarning
-              ? "#ffba75"
-              : isBlocking
-                ? "#eba096"
-                : "#a9dba6";
+                ? "#ffba75"
+                : isBlocking
+                    ? "#eba096"
+                    : "#a9dba6";
         const statusTag = !isActiveLevel
             ? "INACTIVE"
             : isWarning
-              ? "WARN"
-              : isBlocking
-                ? "WAIT"
-                : "OPEN";
+                ? "WARN"
+                : isBlocking
+                    ? "WAIT"
+                    : "OPEN";
         ctx.fillText(statusTag, obs.anchorX, hy - 14);
 
         const barW = obs.housingW - 14;
@@ -3647,8 +3722,8 @@ function drawWoodenPlatforms(ctx, solids) {
         ctx.strokeStyle = isZeroFriction
             ? "rgba(156, 219, 250, 0.72)"
             : solid.isMoving
-              ? "#ffe39f"
-              : "rgba(229, 190, 115, 0.52)";
+                ? "#ffe39f"
+                : "rgba(229, 190, 115, 0.52)";
         ctx.lineWidth = solid.isMoving ? 1.8 : 1.5;
         drawRoundedRectPath(ctx, x + 0.5, y + 0.5, w - 1, h - 1, 4);
         ctx.stroke();
@@ -3782,8 +3857,8 @@ function drawExitDoor(ctx, door, elapsedTime) {
         state.activeLevel === 1
             ? areLevel1PreExitObjectivesComplete()
             : state.activeLevel === 2
-              ? getRepositionedMechanismCount() >= 2
-              : true;
+                ? getRepositionedMechanismCount() >= 2
+                : true;
     ctx.fillStyle = exitUnlocked ? "#f4c975" : "#5a4632";
     ctx.strokeStyle = CONFIG.palette.brassDark;
     ctx.lineWidth = 2;
@@ -3821,8 +3896,8 @@ function drawExitDoor(ctx, door, elapsedTime) {
     const plaqueLabel = exitUnlocked
         ? "EXIT"
         : state.activeLevel === 2
-          ? `TUNE 2 MECHS`
-          : "LOCKED";
+            ? `TUNE 2 MECHS`
+            : "LOCKED";
     ctx.fillText(plaqueLabel, centerX, plaqueY + plaqueH * 0.53);
 
     ctx.restore();
@@ -3871,8 +3946,8 @@ function drawPlayer(ctx, player, elapsedTime) {
     const armSwing = isWalking
         ? Math.sin(player.walkCycle) * 4.2
         : isJumping
-          ? clamp(-player.vy * 0.014, -5, 4)
-          : Math.sin(elapsedTime * 2.2) * 1.1;
+            ? clamp(-player.vy * 0.014, -5, 4)
+            : Math.sin(elapsedTime * 2.2) * 1.1;
 
     const lean = isJumping
         ? clamp(player.vx * 0.00032, -0.075, 0.075)
@@ -4498,25 +4573,25 @@ function triggerLevelSuccess() {
     const eyebrow = isLevel1
         ? "LEVEL 1 VICTORY"
         : isLevel2
-          ? "LEVEL 2 VICTORY"
-          : "CHAPTER COMPLETE";
+            ? "LEVEL 2 VICTORY"
+            : "CHAPTER COMPLETE";
     const title = isLevel1
         ? "THE CLOCKMAKER'S ATTIC COMPLETE"
         : isLevel2
-          ? "THE UNSYNCHRONIZED CLOCKWORK COMPLETE"
-          : "Success!";
+            ? "THE UNSYNCHRONIZED CLOCKWORK COMPLETE"
+            : "Success!";
     const message = isLevel1
         ? "All 5 Level 1 objectives completed! You mastered pendulum timing, moving platforms, and friction control."
         : isLevel2
-          ? "You conquered the 3-node metronome, unsynchronized pendulums, mixed friction chambers, and cuckoo weights!"
-          : "You navigated the clockmaker's attic and reached the Exit Door.";
+            ? "You conquered the 3-node metronome, unsynchronized pendulums, mixed friction chambers, and cuckoo weights!"
+            : "You navigated the clockmaker's attic and reached the Exit Door.";
 
     showHudStatusBanner(
         isLevel1
             ? "LEVEL 1 VICTORY! All objectives completed."
             : isLevel2
-              ? "LEVEL 2 VICTORY! The Unsynchronized Clockwork mastered."
-              : "SUCCESS! You reached the attic exit door.",
+                ? "LEVEL 2 VICTORY! The Unsynchronized Clockwork mastered."
+                : "SUCCESS! You reached the attic exit door.",
         "success",
         0
     );
@@ -4549,7 +4624,14 @@ function triggerLevelFailure(reason) {
     );
 }
 
-function checkLevelObjectivesAndHazards() {
+function checkLevelObjectivesAndHazards(dt = 0) {
+    if (state.activeLevel === 2 && state.level1Objectives.exitWarnCooldown > 0 && dt > 0) {
+        state.level1Objectives.exitWarnCooldown = Math.max(
+            0,
+            state.level1Objectives.exitWarnCooldown - dt
+        );
+    }
+
     if (aabbOverlaps(state.player, LEVEL_ATTIC_LAYOUT.exitDoor)) {
         if (state.activeLevel === 1 && !areLevel1PreExitObjectivesComplete()) {
             if (state.level1Objectives.exitWarnCooldown <= 0) {
@@ -4576,11 +4658,6 @@ function checkLevelObjectivesAndHazards() {
             triggerLevelSuccess();
             return;
         }
-    } else if (state.activeLevel === 2 && state.level1Objectives.exitWarnCooldown > 0) {
-        state.level1Objectives.exitWarnCooldown = Math.max(
-            0,
-            state.level1Objectives.exitWarnCooldown - state.deltaTime
-        );
     }
 
     if (state.player.y > WORLD.height) {
@@ -4702,7 +4779,7 @@ function update(dt) {
 
             updatePlayer(dt);
             updateLevel1ObjectiveProgress(dt);
-            checkLevelObjectivesAndHazards();
+            checkLevelObjectivesAndHazards(dt);
         }
 
         updateHudTelemetry();
