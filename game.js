@@ -13,6 +13,8 @@ const CONFIG = {
     dustCount: 42,
     metronome: {
         defaultNodeIndex: 1,
+        minRatio: 0.36,
+        maxRatio: 0.74,
         weightNodes: [
             {
                 id: 0,
@@ -34,25 +36,50 @@ const CONFIG = {
             }
         ]
     },
+    frictionProfiles: {
+        high: {
+            key: "high",
+            label: "HIGH FRICTION",
+            cls: "is-high",
+            groundAccel: 2100,
+            groundDecel: 2600,
+            airAccel: 1350,
+            airDecel: 650,
+            maxSpeed: 260
+        },
+        zero: {
+            key: "zero",
+            label: "ZERO FRICTION",
+            cls: "is-zero",
+            groundAccel: 920,
+            groundDecel: 42,
+            airAccel: 920,
+            airDecel: 30,
+            maxSpeed: 290
+        }
+    },
     levels: {
         1: {
             id: 1,
             title: "THE DUSTY PENDULUM",
             objective: "Reach the Exit Door",
+            frictionMode: "high",
             bpm: 72,
             unlocked: true
         },
         2: {
             id: 2,
-            title: "TWIN ESCAPEMENT",
-            objective: "Reach the Exit Door",
-            bpm: 92,
-            unlocked: false
+            title: "THE OILED ESCAPEMENT",
+            objective: "Master Zero-Friction Glide to Exit",
+            frictionMode: "zero",
+            bpm: 72,
+            unlocked: true
         },
         3: {
             id: 3,
             title: "BELFRY GEARWORKS",
             objective: "Reach the Exit Door",
+            frictionMode: "high",
             bpm: 112,
             unlocked: false
         },
@@ -60,6 +87,7 @@ const CONFIG = {
             id: 4,
             title: "MIDNIGHT CUCKOO",
             objective: "Reach the Exit Door",
+            frictionMode: "zero",
             bpm: 128,
             unlocked: false
         }
@@ -145,7 +173,37 @@ const LEVEL_ATTIC_LAYOUT = {
         { x: 256, y: 454, outerRadius: 38, innerRadius: 12, teeth: 10, rotation: 0.7, speed: -0.63 },
         { x: 684, y: 418, outerRadius: 64, innerRadius: 22, teeth: 16, rotation: 0.1, speed: -0.32 },
         { x: 774, y: 382, outerRadius: 36, innerRadius: 12, teeth: 10, rotation: 0.4, speed: 0.52 },
-        { x: 1055, y: 158, outerRadius: 42, innerRadius: 14, teeth: 12, rotation: 0.3, speed: 0.38 }
+        { x: 756, y: 158, outerRadius: 40, innerRadius: 13, teeth: 12, rotation: 0.3, speed: 0.38 }
+    ],
+    cuckooObstacles: [
+        {
+            id: "cuckooLeft",
+            anchorX: 256,
+            anchorY: 368,
+            housingW: 44,
+            housingH: 34,
+            weightW: 30,
+            weightH: 48,
+            raisedY: 412,
+            loweredY: 486,
+            floorY: 536,
+            period: 4.4,
+            phaseOffset: 0
+        },
+        {
+            id: "cuckooRight",
+            anchorX: 1082,
+            anchorY: 68,
+            housingW: 48,
+            housingH: 40,
+            weightW: 32,
+            weightH: 50,
+            raisedY: 148,
+            loweredY: 278,
+            floorY: 330,
+            period: 5.2,
+            phaseOffset: 1.9
+        }
     ],
     ropes: [
         { id: "ropeHoist", x: 84, topY: 68, bottomY: 512, endStyle: "weight", swayPhase: 0.4 },
@@ -190,6 +248,7 @@ const state = {
     ambientGears: [],
     currentScreen: "menu",
     activeLevel: 1,
+    frictionMode: "high",
     isPaused: false,
     levelOutcome: null,
     statusBannerTimer: 0,
@@ -197,13 +256,21 @@ const state = {
     soundEnabled: true,
     audioCtx: null,
     pendulumPhase: 0,
+    cuckooClockTime: 0,
+    cuckooBlockCooldown: 0,
+    cuckooLastPhases: {},
     clockGearRotation: 0,
     clockCenterXRatio: 0.5,
     metronome: {
         activeNodeIndex: 1,
         weightRatio: 0.74,
         currentBpm: 72,
+        isDragging: false,
         hoveredNodeIndex: -1,
+        hoveredWeight: false,
+        interactionFlash: 0,
+        tempoPulseTimer: 0,
+        snapEffects: [],
         lastDisplayedBpm: -1
     },
     keys: {
@@ -251,6 +318,7 @@ const state = {
         btnRestart: null,
         btnWeightNode: null,
         btnResume: null,
+        btnNextLevel: null,
         btnOverlayRestart: null,
         btnOverlayMenu: null,
         hudLevelNumber: null,
@@ -932,6 +1000,15 @@ function clearInputKeys() {
     state.keys.jumpQueued = false;
 }
 
+function clampWeightRatio(ratio) {
+    const minRatio = CONFIG.metronome.minRatio;
+    const maxRatio = CONFIG.metronome.maxRatio;
+    if (!Number.isFinite(ratio)) {
+        return CONFIG.metronome.weightNodes[CONFIG.metronome.defaultNodeIndex].ratio;
+    }
+    return clamp(ratio, minRatio, maxRatio);
+}
+
 function getMetronomePendulum() {
     return (
         LEVEL_ATTIC_LAYOUT.pendulums.find((p) => p.isMetronome) ||
@@ -940,12 +1017,16 @@ function getMetronomePendulum() {
 }
 
 function getPendulumAngle(pendulum) {
+    if (!Number.isFinite(state.pendulumPhase)) {
+        state.pendulumPhase = 0;
+    }
     return Math.sin(state.pendulumPhase + pendulum.phaseOffset) * pendulum.maxAngle;
 }
 
 function getWeightNodeWorldPos(pendulum, ratio) {
+    const safeRatio = clampWeightRatio(ratio);
     const angle = getPendulumAngle(pendulum);
-    const dist = pendulum.length * ratio;
+    const dist = pendulum.length * safeRatio;
     return {
         x: pendulum.pivotX + Math.sin(angle) * dist,
         y: pendulum.pivotY + Math.cos(angle) * dist,
@@ -953,11 +1034,82 @@ function getWeightNodeWorldPos(pendulum, ratio) {
     };
 }
 
+function nearestWeightNode(ratio) {
+    const nodes = CONFIG.metronome.weightNodes;
+    let bestNode = nodes[0];
+    let bestDist = Infinity;
+    for (const node of nodes) {
+        const d = Math.abs(ratio - node.ratio);
+        if (d < bestDist) {
+            bestDist = d;
+            bestNode = node;
+        }
+    }
+    return bestNode.id;
+}
+
+function projectPointerToRodRatio(worldX, worldY) {
+    const pendulum = getMetronomePendulum();
+    const angle = getPendulumAngle(pendulum);
+    const dirX = Math.sin(angle);
+    const dirY = Math.cos(angle);
+    const dx = worldX - pendulum.pivotX;
+    const dy = worldY - pendulum.pivotY;
+    const projectedDist = dx * dirX + dy * dirY;
+    return clampWeightRatio(projectedDist / pendulum.length);
+}
+
+function isPointOnMetronomeWeight(worldX, worldY) {
+    const pendulum = getMetronomePendulum();
+    const weightPos = getWeightNodeWorldPos(pendulum, state.metronome.weightRatio);
+    return Math.hypot(worldX - weightPos.x, worldY - weightPos.y) <= 26;
+}
+
+function spawnSnapFeedback(pendulum, node) {
+    const pos = getWeightNodeWorldPos(pendulum, node.ratio);
+    state.metronome.snapEffects.push({
+        x: pos.x,
+        y: pos.y,
+        text: `${node.bpm} BPM`,
+        life: 0,
+        maxLife: 0.65
+    });
+    state.metronome.interactionFlash = 1;
+    state.metronome.tempoPulseTimer = 0.35;
+}
+
+function updateSnapEffects(dt) {
+    if (state.metronome.interactionFlash > 0) {
+        state.metronome.interactionFlash = Math.max(
+            0,
+            state.metronome.interactionFlash - dt * 2.4
+        );
+    }
+    if (state.metronome.tempoPulseTimer > 0) {
+        state.metronome.tempoPulseTimer = Math.max(
+            0,
+            state.metronome.tempoPulseTimer - dt
+        );
+        if (state.metronome.tempoPulseTimer === 0 && state.ui.hudLevelBpm) {
+            state.ui.hudLevelBpm.classList.remove("is-tempo-changed");
+        }
+    }
+
+    for (let i = state.metronome.snapEffects.length - 1; i >= 0; i -= 1) {
+        const fx = state.metronome.snapEffects[i];
+        fx.life += dt;
+        if (fx.life >= fx.maxLife) {
+            state.metronome.snapEffects.splice(i, 1);
+        }
+    }
+}
+
 function computeBpmFromWeightRatio(ratio) {
+    const safeRatio = clampWeightRatio(ratio);
     const fastNode = CONFIG.metronome.weightNodes[0];
     const slowNode = CONFIG.metronome.weightNodes[1];
     const t = clamp(
-        (ratio - fastNode.ratio) / (slowNode.ratio - fastNode.ratio),
+        (safeRatio - fastNode.ratio) / (slowNode.ratio - fastNode.ratio),
         0,
         1
     );
@@ -978,18 +1130,29 @@ function updateWeightNodeUI() {
 }
 
 function selectWeightNode(nodeIndex, announce = true) {
+    if (!Number.isInteger(nodeIndex)) {
+        return;
+    }
     const node = CONFIG.metronome.weightNodes[nodeIndex];
     if (!node) {
         return;
     }
 
+    const changed = state.metronome.activeNodeIndex !== node.id;
     state.metronome.activeNodeIndex = node.id;
     updateWeightNodeUI();
+
+    const pendulum = getMetronomePendulum();
+    spawnSnapFeedback(pendulum, node);
     playTone(node.id === 0 ? 740 : 520, 0.06, "triangle", 0.05);
+
+    if (changed && state.ui.hudLevelBpm) {
+        state.ui.hudLevelBpm.classList.add("is-tempo-changed");
+    }
 
     if (announce && state.currentScreen === "level" && state.levelOutcome === null) {
         showHudStatusBanner(
-            `Weight adjusted to ${node.label} Node (${node.bpm} BPM)`,
+            `Weight locked at ${node.label} Node (${node.bpm} BPM)`,
             "info",
             2.0
         );
@@ -1013,6 +1176,9 @@ function screenToWorld(clientX, clientY) {
     const canvasX = clientX - rect.left;
     const canvasY = clientY - rect.top;
     const { scale, offsetX, offsetY } = getWorldTransform(state.width, state.height);
+    if (!Number.isFinite(scale) || scale <= 0) {
+        return { x: 0, y: 0 };
+    }
     return {
         x: (canvasX - offsetX) / scale,
         y: (canvasY - offsetY) / scale
@@ -1033,6 +1199,65 @@ function findHoveredWeightNode(worldX, worldY) {
     return -1;
 }
 
+function applyRoomFrictionProfile(frictionMode) {
+    const profile =
+        CONFIG.frictionProfiles[frictionMode] || CONFIG.frictionProfiles.high;
+    state.frictionMode = profile.key;
+    state.lastFrictionKey = "";
+    state.player.maxSpeed = profile.maxSpeed;
+    state.player.groundAccel = profile.groundAccel;
+    state.player.groundDecel = profile.groundDecel;
+    state.player.airAccel = profile.airAccel;
+    state.player.airDecel = profile.airDecel;
+}
+
+function getCuckooObstacleState(obs, timeSec) {
+    const cycle = (((timeSec + obs.phaseOffset) % obs.period) + obs.period) % obs.period;
+    const u = cycle / obs.period;
+
+    // Predictable 4-phase asynchronous cycle:
+    // 0.00..0.38: Raised (Safe passage)
+    // 0.38..0.52: Warning (Cuckoo peeks out, warning rail pulses)
+    // 0.52..0.60: Descending smoothly
+    // 0.60..0.88: Lowered (Temporarily blocking passage)
+    // 0.88..1.00: Retracting smoothly back up
+    let progress = 0;
+    let phase = "safe";
+    if (u < 0.38) {
+        progress = 0;
+        phase = "safe";
+    } else if (u < 0.52) {
+        progress = 0;
+        phase = "warning";
+    } else if (u < 0.6) {
+        const t = (u - 0.52) / 0.08;
+        progress = t * t * (3 - 2 * t);
+        phase = "descending";
+    } else if (u < 0.88) {
+        progress = 1;
+        phase = "blocking";
+    } else {
+        const t = (u - 0.88) / 0.12;
+        progress = 1 - t * t * (3 - 2 * t);
+        phase = "retracting";
+    }
+
+    const weightY = obs.raisedY + (obs.loweredY - obs.raisedY) * progress;
+    const weightX = obs.anchorX - obs.weightW * 0.5;
+    return {
+        phase,
+        cycleProgress: u,
+        progress,
+        isBlocking: progress > 0.35,
+        rect: {
+            x: weightX,
+            y: weightY,
+            w: obs.weightW,
+            h: obs.weightH
+        }
+    };
+}
+
 function resetLevelEntities() {
     const defaultNode =
         CONFIG.metronome.weightNodes[CONFIG.metronome.defaultNodeIndex] ||
@@ -1040,10 +1265,18 @@ function resetLevelEntities() {
 
     state.levelGears = LEVEL_ATTIC_LAYOUT.gears.map((gear) => ({ ...gear }));
     state.landingPuffs = [];
+    state.cuckooClockTime = 0;
+    state.cuckooBlockCooldown = 0;
+    state.cuckooLastPhases = {};
     state.metronome.activeNodeIndex = defaultNode.id;
-    state.metronome.weightRatio = defaultNode.ratio;
+    state.metronome.weightRatio = clampWeightRatio(defaultNode.ratio);
     state.metronome.currentBpm = defaultNode.bpm;
+    state.metronome.isDragging = false;
     state.metronome.hoveredNodeIndex = -1;
+    state.metronome.hoveredWeight = false;
+    state.metronome.interactionFlash = 0;
+    state.metronome.tempoPulseTimer = 0;
+    state.metronome.snapEffects = [];
     state.metronome.lastDisplayedBpm = -1;
     state.player.x = LEVEL_ATTIC_LAYOUT.playerSpawn.x;
     state.player.y = LEVEL_ATTIC_LAYOUT.playerSpawn.y;
@@ -1056,6 +1289,12 @@ function resetLevelEntities() {
     state.player.landTimer = 0;
     state.player.squashX = 1;
     state.player.squashY = 1;
+    if (state.ui.hudLevelBpm) {
+        state.ui.hudLevelBpm.classList.remove("is-tempo-changed");
+    }
+    if (state.canvas) {
+        state.canvas.classList.remove("is-pointer", "is-grabbing");
+    }
     clearInputKeys();
     updateWeightNodeUI();
 }
@@ -1115,6 +1354,56 @@ function resolvePlayerCollisions(axis) {
                 player.y = solid.y + solid.h;
                 player.vy = 0;
             }
+        }
+    }
+}
+
+function resolveCuckooObstacleCollisions(axis) {
+    const player = state.player;
+
+    for (const obs of LEVEL_ATTIC_LAYOUT.cuckooObstacles) {
+        const obsState = getCuckooObstacleState(obs, state.cuckooClockTime);
+        if (!obsState.isBlocking) {
+            continue;
+        }
+
+        const box = obsState.rect;
+        if (!aabbOverlaps(player, box)) {
+            continue;
+        }
+
+        if (axis === "x") {
+            if (player.vx > 0) {
+                player.x = box.x - player.w;
+            } else if (player.vx < 0) {
+                player.x = box.x + box.w;
+            } else {
+                const playerCenter = player.x + player.w * 0.5;
+                const boxCenter = box.x + box.w * 0.5;
+                player.x = playerCenter < boxCenter ? box.x - player.w : box.x + box.w;
+            }
+            player.vx = 0;
+        } else if (axis === "y") {
+            if (player.vy < 0) {
+                player.y = box.y + box.h;
+                player.vy = 0;
+            } else {
+                // Push safely to nearest clear side so descending weight never traps the player
+                const playerCenter = player.x + player.w * 0.5;
+                const boxCenter = box.x + box.w * 0.5;
+                player.x = playerCenter < boxCenter ? box.x - player.w : box.x + box.w;
+                resolvePlayerCollisions("x");
+            }
+        }
+
+        if (state.cuckooBlockCooldown <= 0) {
+            state.cuckooBlockCooldown = 1.6;
+            playTone(260, 0.05, "triangle", 0.04);
+            showHudStatusBanner(
+                "Passage blocked by cuckoo weight — wait for it to rise!",
+                "info",
+                1.6
+            );
         }
     }
 }
@@ -1208,9 +1497,16 @@ function updatePlayer(dt) {
     for (let step = 0; step < steps; step += 1) {
         player.x += stepDx;
         resolvePlayerCollisions("x");
+        resolveCuckooObstacleCollisions("x");
 
         player.y += stepDy;
         resolvePlayerCollisions("y");
+        resolveCuckooObstacleCollisions("y");
+    }
+
+    // Ensure a descending cuckoo weight cannot pin the player on idle frames
+    if (steps === 1 && stepDx === 0 && stepDy === 0) {
+        resolveCuckooObstacleCollisions("x");
     }
 
     if (!player.onGround && player.vy >= 0) {
@@ -1683,22 +1979,45 @@ function drawLevelPendulums(ctx, pendulums) {
         ctx.lineTo(bobX, bobY);
         ctx.stroke();
 
-        // Master metronome: two adjustable weight nodes & visible sliding weight
+        // Master metronome: slide track, two adjustable weight nodes & visible sliding weight
         if (p.isMetronome) {
+            const fastNode = CONFIG.metronome.weightNodes[0];
+            const slowNode = CONFIG.metronome.weightNodes[1];
+            const startPos = getWeightNodeWorldPos(p, fastNode.ratio);
+            const endPos = getWeightNodeWorldPos(p, slowNode.ratio);
+
+            // Grooved brass slide rail between the two permitted nodes
+            ctx.strokeStyle = "rgba(255, 229, 158, 0.55)";
+            ctx.lineWidth = 2.4;
+            ctx.beginPath();
+            ctx.moveTo(startPos.x, startPos.y);
+            ctx.lineTo(endPos.x, endPos.y);
+            ctx.stroke();
+
             for (const node of CONFIG.metronome.weightNodes) {
                 const nodePos = getWeightNodeWorldPos(p, node.ratio);
                 const isActive = state.metronome.activeNodeIndex === node.id;
                 const isHovered = state.metronome.hoveredNodeIndex === node.id;
 
+                // Highlight selected node with pulsing golden aura
+                if (isActive) {
+                    const auraRadius = 14 + Math.sin(state.elapsedTime * 5) * 2;
+                    ctx.strokeStyle = "rgba(255, 231, 168, 0.45)";
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.arc(nodePos.x, nodePos.y, auraRadius, 0, Math.PI * 2);
+                    ctx.stroke();
+                }
+
                 // Outer ring highlight for clickable node
                 ctx.strokeStyle = isHovered
-                    ? "#fff0c2"
+                    ? "#fff6d6"
                     : isActive
-                      ? "rgba(229, 190, 115, 0.85)"
-                      : "rgba(229, 190, 115, 0.45)";
-                ctx.lineWidth = isHovered || isActive ? 2 : 1.2;
+                      ? "#ffe39f"
+                      : "rgba(229, 190, 115, 0.52)";
+                ctx.lineWidth = isHovered || isActive ? 2.2 : 1.4;
                 ctx.beginPath();
-                ctx.arc(nodePos.x, nodePos.y, isHovered ? 12 : 9, 0, Math.PI * 2);
+                ctx.arc(nodePos.x, nodePos.y, isHovered ? 12 : 9.5, 0, Math.PI * 2);
                 ctx.stroke();
 
                 // Node detent socket
@@ -1707,20 +2026,38 @@ function drawLevelPendulums(ctx, pendulums) {
                 ctx.arc(nodePos.x, nodePos.y, 4.5, 0, Math.PI * 2);
                 ctx.fill();
 
-                // Compact node badge ("1" / "2")
-                ctx.fillStyle = isActive ? "#ffe39f" : "rgba(240, 228, 205, 0.72)";
+                // Compact node badge ("1" / "2" + BPM when selected or hovered)
+                ctx.fillStyle = isActive || isHovered ? "#fff2c6" : "rgba(240, 228, 205, 0.75)";
                 ctx.font = '700 10px Georgia, "Times New Roman", serif';
                 ctx.textAlign = "left";
                 ctx.textBaseline = "middle";
-                ctx.fillText(`${node.tag}`, nodePos.x + 14, nodePos.y);
+                const nodeText =
+                    isActive || isHovered ? `${node.tag} (${node.bpm})` : `${node.tag}`;
+                ctx.fillText(nodeText, nodePos.x + 14, nodePos.y);
             }
 
-            // Visible sliding brass metronome weight along rod
-            const weightDist = p.length * state.metronome.weightRatio;
+            // Visible sliding brass metronome weight clamped along rod
+            const safeRatio = clampWeightRatio(state.metronome.weightRatio);
+            const weightDist = p.length * safeRatio;
+            const flash = state.metronome.interactionFlash;
+
             ctx.save();
             ctx.translate(p.pivotX, p.pivotY);
             ctx.rotate(-angle);
             ctx.translate(0, weightDist);
+
+            if (flash > 0 || state.metronome.hoveredWeight || state.metronome.isDragging) {
+                const glowAlpha = Math.max(flash * 0.6, state.metronome.isDragging ? 0.5 : 0.32);
+                ctx.strokeStyle = `rgba(255, 232, 166, ${glowAlpha.toFixed(2)})`;
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.moveTo(-13, -15);
+                ctx.lineTo(13, -15);
+                ctx.lineTo(18, 15);
+                ctx.lineTo(-18, 15);
+                ctx.closePath();
+                ctx.stroke();
+            }
 
             const weightGrad = ctx.createLinearGradient(-15, -13, 15, 13);
             weightGrad.addColorStop(0, "#fae0a2");
@@ -1772,6 +2109,179 @@ function drawLevelPendulums(ctx, pendulums) {
         ctx.stroke();
     }
 
+    // Draw interaction snap ripples & floating BPM feedback
+    for (const fx of state.metronome.snapEffects) {
+        const progress = clamp(fx.life / fx.maxLife, 0, 1);
+        const alpha = 1 - progress;
+        const radius = 10 + progress * 26;
+
+        ctx.strokeStyle = `rgba(255, 232, 166, ${(alpha * 0.85).toFixed(3)})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(fx.x, fx.y, radius, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = `rgba(255, 240, 196, ${alpha.toFixed(3)})`;
+        ctx.font = '700 12px Georgia, "Times New Roman", serif';
+        ctx.textAlign = "center";
+        ctx.textBaseline = "bottom";
+        ctx.fillText(fx.text, fx.x, fx.y - 16 - progress * 14);
+    }
+
+    ctx.restore();
+}
+
+function drawCuckooObstacles(ctx, obstacles) {
+    ctx.save();
+
+    for (const obs of obstacles) {
+        const obsState = getCuckooObstacleState(obs, state.cuckooClockTime);
+        const box = obsState.rect;
+        const isWarning = obsState.phase === "warning";
+        const isBlocking = obsState.phase === "blocking" || obsState.phase === "descending";
+        const pulse = 0.5 + 0.5 * Math.sin(state.elapsedTime * 14);
+
+        // Drop-zone warning lane & floor hazard stripe before/during descent
+        if (isWarning || isBlocking) {
+            const laneAlpha = isWarning ? 0.14 + pulse * 0.2 : 0.12;
+            ctx.fillStyle = `rgba(229, 120, 68, ${laneAlpha.toFixed(3)})`;
+            ctx.fillRect(
+                box.x - 2,
+                obs.anchorY + obs.housingH,
+                box.w + 4,
+                obs.floorY - (obs.anchorY + obs.housingH)
+            );
+
+            ctx.strokeStyle = isWarning
+                ? `rgba(255, 168, 92, ${(0.5 + pulse * 0.4).toFixed(3)})`
+                : "rgba(229, 130, 82, 0.35)";
+            ctx.lineWidth = 1.4;
+            ctx.setLineDash([5, 5]);
+            ctx.beginPath();
+            ctx.moveTo(box.x, obs.anchorY + obs.housingH);
+            ctx.lineTo(box.x, obs.floorY);
+            ctx.moveTo(box.x + box.w, obs.anchorY + obs.housingH);
+            ctx.lineTo(box.x + box.w, obs.floorY);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // Floor caution bar
+            ctx.fillStyle = isWarning
+                ? `rgba(255, 160, 84, ${(0.55 + pulse * 0.35).toFixed(3)})`
+                : "rgba(214, 112, 68, 0.55)";
+            ctx.fillRect(box.x - 4, obs.floorY - 4, box.w + 8, 4);
+        }
+
+        // Brass chain connecting cuckoo housing to moving weight
+        ctx.strokeStyle = "rgba(216, 178, 108, 0.78)";
+        ctx.lineWidth = 2.4;
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath();
+        ctx.moveTo(obs.anchorX, obs.anchorY + obs.housingH);
+        ctx.lineTo(obs.anchorX, box.y + 4);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Carved cuckoo clock obstacle housing
+        const hx = obs.anchorX - obs.housingW * 0.5;
+        const hy = obs.anchorY;
+        ctx.fillStyle = "#2b1c12";
+        ctx.strokeStyle = isWarning
+            ? "#ffaa5c"
+            : obsState.phase === "safe"
+              ? "#8dc48a"
+              : CONFIG.palette.brassLight;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(obs.anchorX, hy - 12);
+        ctx.lineTo(hx + obs.housingW + 4, hy + 8);
+        ctx.lineTo(hx + obs.housingW, hy + obs.housingH);
+        ctx.lineTo(hx, hy + obs.housingH);
+        ctx.lineTo(hx - 4, hy + 8);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Status indicator light + cycle progress bar
+        ctx.fillStyle = isWarning
+            ? "#ff9e52"
+            : isBlocking
+              ? "#cf766b"
+              : "#8dc48a";
+        ctx.beginPath();
+        ctx.arc(obs.anchorX, hy + 8, 4, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.font = '700 9px Georgia, "Times New Roman", serif';
+        ctx.textAlign = "center";
+        ctx.textBaseline = "bottom";
+        ctx.fillStyle = isWarning
+            ? "#ffba75"
+            : isBlocking
+              ? "#eba096"
+              : "#a9dba6";
+        const statusTag = isWarning ? "WARN" : isBlocking ? "WAIT" : "OPEN";
+        ctx.fillText(statusTag, obs.anchorX, hy - 14);
+
+        const barW = obs.housingW - 14;
+        ctx.fillStyle = "rgba(10, 7, 5, 0.85)";
+        ctx.fillRect(obs.anchorX - barW * 0.5, hy + obs.housingH - 8, barW, 4);
+        ctx.fillStyle = isWarning ? "#ffaa5c" : CONFIG.palette.brassLight;
+        ctx.fillRect(
+            obs.anchorX - barW * 0.5,
+            hy + obs.housingH - 8,
+            barW * obsState.cycleProgress,
+            4
+        );
+
+        // Peeking cuckoo bird during warning phase
+        if (isWarning) {
+            const peekOffset = Math.sin(state.elapsedTime * 16) * 2;
+            ctx.fillStyle = "#e6b868";
+            ctx.beginPath();
+            ctx.arc(obs.anchorX, hy + 20 + peekOffset, 6, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = "#ff8547";
+            ctx.beginPath();
+            ctx.moveTo(obs.anchorX + 5, hy + 19 + peekOffset);
+            ctx.lineTo(obs.anchorX + 12, hy + 21 + peekOffset);
+            ctx.lineTo(obs.anchorX + 5, hy + 23 + peekOffset);
+            ctx.closePath();
+            ctx.fill();
+        }
+
+        // Moving pine-cone / cuckoo counterweight obstacle
+        const wtGrad = ctx.createLinearGradient(box.x, box.y, box.x + box.w, box.y + box.h);
+        wtGrad.addColorStop(0, isBlocking ? "#d99252" : "#e5be73");
+        wtGrad.addColorStop(0.55, isBlocking ? "#9e542a" : "#9c7032");
+        wtGrad.addColorStop(1, "#4a2a14");
+
+        ctx.fillStyle = wtGrad;
+        ctx.strokeStyle = isBlocking || isWarning ? "#ffcf96" : CONFIG.palette.brassLight;
+        ctx.lineWidth = 1.8;
+        drawRoundedRectPath(ctx, box.x, box.y, box.w, box.h, 8);
+        ctx.fill();
+        ctx.stroke();
+
+        // Pine-cone brass scale ridges
+        ctx.strokeStyle = "rgba(24, 15, 9, 0.55)";
+        ctx.lineWidth = 1.3;
+        for (let ry = box.y + 13; ry < box.y + box.h - 8; ry += 11) {
+            ctx.beginPath();
+            ctx.moveTo(box.x + 5, ry);
+            ctx.lineTo(box.x + box.w - 5, ry);
+            ctx.stroke();
+        }
+
+        // Top loop ring
+        ctx.strokeStyle = CONFIG.palette.brassLight;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(obs.anchorX, box.y, 4.5, 0, Math.PI * 2);
+        ctx.stroke();
+    }
+
     ctx.restore();
 }
 
@@ -1780,17 +2290,26 @@ function drawLevelWallsAndFloor(ctx, solids) {
 
     for (const solid of solids) {
         if (solid.type === "floor") {
+            const isZeroFriction = state.frictionMode === "zero";
             const floorGrad = ctx.createLinearGradient(0, solid.y, 0, solid.y + solid.h);
-            floorGrad.addColorStop(0, "#3b291b");
-            floorGrad.addColorStop(0.18, "#2a1d13");
-            floorGrad.addColorStop(1, "#140e0a");
+            if (isZeroFriction) {
+                floorGrad.addColorStop(0, "#2f434e");
+                floorGrad.addColorStop(0.22, "#1f2c34");
+                floorGrad.addColorStop(1, "#10161a");
+            } else {
+                floorGrad.addColorStop(0, "#3b291b");
+                floorGrad.addColorStop(0.18, "#2a1d13");
+                floorGrad.addColorStop(1, "#140e0a");
+            }
             ctx.fillStyle = floorGrad;
             ctx.fillRect(solid.x, solid.y, solid.w, solid.h);
 
-            // Top floorboard trim
-            ctx.fillStyle = "#563b25";
+            // Top floorboard trim (oiled sheen in zero-friction rooms)
+            ctx.fillStyle = isZeroFriction ? "#5d879e" : "#563b25";
             ctx.fillRect(solid.x, solid.y, solid.w, 6);
-            ctx.strokeStyle = "rgba(229, 190, 115, 0.38)";
+            ctx.strokeStyle = isZeroFriction
+                ? "rgba(156, 219, 250, 0.68)"
+                : "rgba(229, 190, 115, 0.38)";
             ctx.lineWidth = 1.5;
             ctx.beginPath();
             ctx.moveTo(solid.x, solid.y);
@@ -1869,17 +2388,26 @@ function drawWoodenPlatforms(ctx, solids) {
             ctx.stroke();
         }
 
-        // Wooden plank body
+        // Wooden or oiled-steel plank body
+        const isZeroFriction = state.frictionMode === "zero";
         const platGrad = ctx.createLinearGradient(x, y, x, y + h);
-        platGrad.addColorStop(0, "#5c3f26");
-        platGrad.addColorStop(0.25, "#422c1b");
-        platGrad.addColorStop(1, "#261910");
+        if (isZeroFriction) {
+            platGrad.addColorStop(0, "#4f7285");
+            platGrad.addColorStop(0.28, "#314754");
+            platGrad.addColorStop(1, "#1b272e");
+        } else {
+            platGrad.addColorStop(0, "#5c3f26");
+            platGrad.addColorStop(0.25, "#422c1b");
+            platGrad.addColorStop(1, "#261910");
+        }
         ctx.fillStyle = platGrad;
         drawRoundedRectPath(ctx, x, y, w, h, 4);
         ctx.fill();
 
-        // Top bevel edge & brass trim
-        ctx.strokeStyle = "rgba(229, 190, 115, 0.52)";
+        // Top bevel edge & trim
+        ctx.strokeStyle = isZeroFriction
+            ? "rgba(156, 219, 250, 0.72)"
+            : "rgba(229, 190, 115, 0.52)";
         ctx.lineWidth = 1.5;
         drawRoundedRectPath(ctx, x + 0.5, y + 0.5, w - 1, h - 1, 4);
         ctx.stroke();
@@ -2180,6 +2708,7 @@ function renderAtticLevel(ctx) {
     drawLevelGears(ctx, state.levelGears);
     drawLevelRopes(ctx, LEVEL_ATTIC_LAYOUT.ropes, elapsedTime);
     drawLevelAntiqueClocks(ctx, LEVEL_ATTIC_LAYOUT.clocks, elapsedTime);
+    drawCuckooObstacles(ctx, LEVEL_ATTIC_LAYOUT.cuckooObstacles);
     drawLevelPendulums(ctx, LEVEL_ATTIC_LAYOUT.pendulums);
     drawLevelWallsAndFloor(ctx, LEVEL_ATTIC_LAYOUT.solids);
     drawWoodenPlatforms(ctx, LEVEL_ATTIC_LAYOUT.solids);
@@ -2197,16 +2726,13 @@ function renderAtticLevel(ctx) {
 /* -------------------------------------------------------------------------- */
 
 function getFrictionState() {
-    const player = state.player;
-    const moveDir = (state.keys.right ? 1 : 0) - (state.keys.left ? 1 : 0);
-
-    if (!player.onGround) {
-        return { key: "low", text: "AIR DRIFT (LOW)", cls: "is-low" };
-    }
-    if (moveDir === 0 && Math.abs(player.vx) > 10) {
-        return { key: "braking", text: "BRAKING (DECEL)", cls: "is-braking" };
-    }
-    return { key: "high", text: "WOOD GRIP (HIGH)", cls: "is-high" };
+    const profile =
+        CONFIG.frictionProfiles[state.frictionMode] || CONFIG.frictionProfiles.high;
+    return {
+        key: profile.key,
+        text: profile.label,
+        cls: profile.cls
+    };
 }
 
 function updateHudTelemetry() {
@@ -2223,7 +2749,7 @@ function updateHudTelemetry() {
         if (state.lastFrictionKey !== friction.key) {
             state.lastFrictionKey = friction.key;
             state.ui.hudFriction.textContent = friction.text;
-            state.ui.hudFriction.classList.remove("is-high", "is-braking", "is-low");
+            state.ui.hudFriction.classList.remove("is-high", "is-zero", "is-braking", "is-low");
             state.ui.hudFriction.classList.add(friction.cls);
         }
     }
@@ -2273,6 +2799,13 @@ function showHudModal(mode, eyebrow, title, message) {
     }
     if (state.ui.btnResume) {
         state.ui.btnResume.hidden = mode !== "pause";
+    }
+    if (state.ui.btnNextLevel) {
+        const hasNextRoom =
+            mode === "success" &&
+            CONFIG.levels[state.activeLevel + 1] &&
+            CONFIG.levels[state.activeLevel + 1].unlocked;
+        state.ui.btnNextLevel.hidden = !hasNextRoom;
     }
 
     modal.classList.remove("is-success", "is-failure");
@@ -2431,13 +2964,20 @@ function restartLevel() {
 }
 
 function updateMetronome(dt) {
-    const targetNode =
-        CONFIG.metronome.weightNodes[state.metronome.activeNodeIndex] ||
-        CONFIG.metronome.weightNodes[1];
+    if (state.metronome.isDragging) {
+        state.metronome.weightRatio = clampWeightRatio(state.metronome.weightRatio);
+    } else {
+        const targetNode =
+            CONFIG.metronome.weightNodes[state.metronome.activeNodeIndex] ||
+            CONFIG.metronome.weightNodes[1];
 
-    const ratioStep = Math.min(1, dt * 10);
-    state.metronome.weightRatio +=
-        (targetNode.ratio - state.metronome.weightRatio) * ratioStep;
+        const ratioStep = Math.min(1, dt * 10);
+        const nextRatio =
+            state.metronome.weightRatio +
+            (targetNode.ratio - state.metronome.weightRatio) * ratioStep;
+        state.metronome.weightRatio = clampWeightRatio(nextRatio);
+    }
+
     state.metronome.currentBpm = computeBpmFromWeightRatio(state.metronome.weightRatio);
 
     const prevPhase = state.pendulumPhase;
@@ -2450,6 +2990,25 @@ function updateMetronome(dt) {
     if ((prevSin < 0 && currSin >= 0) || (prevSin > 0 && currSin <= 0)) {
         const isTick = prevSin < 0 && currSin >= 0;
         playTone(isTick ? 880 : 660, 0.028, "triangle", isTick ? 0.032 : 0.024);
+    }
+
+    updateSnapEffects(dt);
+}
+
+function updateCuckooObstacles(dt) {
+    state.cuckooClockTime += dt;
+    if (state.cuckooBlockCooldown > 0) {
+        state.cuckooBlockCooldown = Math.max(0, state.cuckooBlockCooldown - dt);
+    }
+
+    for (const obs of LEVEL_ATTIC_LAYOUT.cuckooObstacles) {
+        const obsState = getCuckooObstacleState(obs, state.cuckooClockTime);
+        const prevPhase = state.cuckooLastPhases[obs.id];
+        if (prevPhase && prevPhase !== obsState.phase && obsState.phase === "warning") {
+            playTone(988, 0.06, "sine", 0.025, 0);
+            playTone(784, 0.08, "sine", 0.025, 0.07);
+        }
+        state.cuckooLastPhases[obs.id] = obsState.phase;
     }
 }
 
@@ -2474,6 +3033,7 @@ function update(dt) {
         }
 
         if (!state.isPaused && state.levelOutcome === null) {
+            updateCuckooObstacles(dt);
             updateMetronome(dt);
 
             for (const gear of state.levelGears) {
@@ -2568,9 +3128,11 @@ function showScreen(screenName) {
         clearInputKeys();
         state.isPaused = false;
         state.levelOutcome = null;
+        state.metronome.isDragging = false;
         state.metronome.hoveredNodeIndex = -1;
+        state.metronome.hoveredWeight = false;
         if (state.canvas) {
-            state.canvas.classList.remove("is-pointer");
+            state.canvas.classList.remove("is-pointer", "is-grabbing");
         }
         hideHudModal();
         hideHudStatusBanner();
@@ -2641,7 +3203,7 @@ function openLevel(levelNumber, isRestart = false) {
     state.pendulumPhase = 0;
     state.isPaused = false;
     state.levelOutcome = null;
-    state.lastFrictionKey = "";
+    applyRoomFrictionProfile(levelConfig.frictionMode);
     resetLevelEntities();
     hideHudModal();
     hideHudStatusBanner();
@@ -2701,12 +3263,14 @@ function handleKeyDown(event) {
             return;
         }
 
-        if (event.key === "1" && !event.repeat) {
+        if ((event.key === "1" || event.key === "ArrowUp" || event.key === "w" || event.key === "W") && !event.repeat) {
+            event.preventDefault();
             selectWeightNode(0);
             return;
         }
 
-        if (event.key === "2" && !event.repeat) {
+        if ((event.key === "2" || event.key === "ArrowDown" || event.key === "s" || event.key === "S") && !event.repeat) {
+            event.preventDefault();
             selectWeightNode(1);
             return;
         }
@@ -2764,6 +3328,7 @@ function bindUI() {
     state.ui.btnRestart = document.getElementById("btn-restart");
     state.ui.btnWeightNode = document.getElementById("btn-weight-node");
     state.ui.btnResume = document.getElementById("btn-resume");
+    state.ui.btnNextLevel = document.getElementById("btn-next-level");
     state.ui.btnOverlayRestart = document.getElementById("btn-overlay-restart");
     state.ui.btnOverlayMenu = document.getElementById("btn-overlay-menu");
     state.ui.hudLevelNumber = document.getElementById("hud-level-number");
@@ -2846,6 +3411,12 @@ function bindUI() {
         state.ui.btnResume.addEventListener("click", resumeGame);
     }
 
+    if (state.ui.btnNextLevel) {
+        state.ui.btnNextLevel.addEventListener("click", () => {
+            openLevel(state.activeLevel + 1);
+        });
+    }
+
     if (state.ui.btnOverlayRestart) {
         state.ui.btnOverlayRestart.addEventListener("click", restartLevel);
     }
@@ -2897,29 +3468,65 @@ function handleVisibilityChange() {
     }
 }
 
+function handleCanvasPointerDown(event) {
+    if (
+        event.button !== 0 ||
+        state.currentScreen !== "level" ||
+        state.isPaused ||
+        state.levelOutcome !== null
+    ) {
+        return;
+    }
+
+    const worldPos = screenToWorld(event.clientX, event.clientY);
+    const hitNode = findHoveredWeightNode(worldPos.x, worldPos.y);
+    const hitWeight = isPointOnMetronomeWeight(worldPos.x, worldPos.y);
+
+    if (hitNode !== -1 || hitWeight) {
+        state.metronome.isDragging = true;
+        state.metronome.weightRatio = projectPointerToRodRatio(worldPos.x, worldPos.y);
+        state.metronome.activeNodeIndex = nearestWeightNode(state.metronome.weightRatio);
+        updateWeightNodeUI();
+        state.canvas.classList.add("is-grabbing");
+    }
+}
+
 function handleCanvasPointerMove(event) {
     if (state.currentScreen !== "level" || state.isPaused || state.levelOutcome !== null) {
         state.metronome.hoveredNodeIndex = -1;
-        state.canvas.classList.remove("is-pointer");
+        state.metronome.hoveredWeight = false;
+        state.canvas.classList.remove("is-pointer", "is-grabbing");
         return;
     }
 
     const worldPos = screenToWorld(event.clientX, event.clientY);
-    const hovered = findHoveredWeightNode(worldPos.x, worldPos.y);
-    state.metronome.hoveredNodeIndex = hovered;
-    state.canvas.classList.toggle("is-pointer", hovered !== -1);
+    if (state.metronome.isDragging) {
+        const clampedRatio = projectPointerToRodRatio(worldPos.x, worldPos.y);
+        state.metronome.weightRatio = clampedRatio;
+        state.metronome.activeNodeIndex = nearestWeightNode(clampedRatio);
+        updateWeightNodeUI();
+        return;
+    }
+
+    const hoveredNode = findHoveredWeightNode(worldPos.x, worldPos.y);
+    const hoveredWeight = isPointOnMetronomeWeight(worldPos.x, worldPos.y);
+    state.metronome.hoveredNodeIndex = hoveredNode;
+    state.metronome.hoveredWeight = hoveredWeight;
+    state.canvas.classList.toggle("is-pointer", hoveredNode !== -1 || hoveredWeight);
 }
 
-function handleCanvasClick(event) {
-    if (state.currentScreen !== "level" || state.isPaused || state.levelOutcome !== null) {
+function finishWeightDrag() {
+    if (!state.metronome.isDragging) {
         return;
     }
 
-    const worldPos = screenToWorld(event.clientX, event.clientY);
-    const clickedNode = findHoveredWeightNode(worldPos.x, worldPos.y);
-    if (clickedNode !== -1) {
-        selectWeightNode(clickedNode, true);
+    state.metronome.isDragging = false;
+    if (state.canvas) {
+        state.canvas.classList.remove("is-grabbing");
     }
+
+    const targetNodeId = nearestWeightNode(state.metronome.weightRatio);
+    selectWeightNode(targetNodeId, true);
 }
 
 function init() {
@@ -2938,15 +3545,20 @@ function init() {
 
     resizeCanvas();
     state.clockCenterXRatio = state.width >= 860 ? 0.31 : 0.5;
+    applyRoomFrictionProfile(CONFIG.levels[1].frictionMode);
     resetLevelEntities();
     bindUI();
 
+    canvas.addEventListener("mousedown", handleCanvasPointerDown);
     canvas.addEventListener("mousemove", handleCanvasPointerMove);
-    canvas.addEventListener("click", handleCanvasClick);
+    window.addEventListener("mouseup", finishWeightDrag);
     window.addEventListener("resize", resizeCanvas);
     window.addEventListener("keydown", handleKeyDown);
     window.addEventListener("keyup", handleKeyUp);
-    window.addEventListener("blur", clearInputKeys);
+    window.addEventListener("blur", () => {
+        clearInputKeys();
+        finishWeightDrag();
+    });
     document.addEventListener("visibilitychange", handleVisibilityChange);
 
     startLoop();
