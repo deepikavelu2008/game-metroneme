@@ -1117,9 +1117,7 @@ body.has-touch .mobile-controls-overlay {
   background: rgba(96, 68, 32, 0.92);
 }
 
-@media (pointer: coarse),
-(hover: none),
-(max-width: 900px) {
+@media (pointer: coarse), (hover: none), (max-width: 900px) {
   .mobile-controls-overlay {
     display: flex;
   }
