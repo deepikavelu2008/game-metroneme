@@ -10,6 +10,226 @@
   <main class="attic-stage" aria-label="Cuckoo Metronome Stage">
     <div class="canvas-frame">
       <canvas id="game-canvas" aria-label="Cuckoo Metronome Game Canvas"></canvas>
+
+      <div class="ui-overlay">
+        <!-- Main Menu Screen -->
+        <section
+          id="screen-menu"
+          class="ui-screen is-active"
+          aria-label="Main Menu"
+        >
+          <div class="menu-card">
+            <div class="brass-rivet rivet-tl" aria-hidden="true"></div>
+            <div class="brass-rivet rivet-tr" aria-hidden="true"></div>
+            <div class="brass-rivet rivet-bl" aria-hidden="true"></div>
+            <div class="brass-rivet rivet-br" aria-hidden="true"></div>
+
+            <header class="title-block">
+              <p class="eyebrow">CLOCKMAKER'S ATTIC</p>
+              <h1 class="game-title">CUCKOO METRONOME</h1>
+              <div class="title-divider" aria-hidden="true">
+                <span class="divider-line"></span>
+                <span class="divider-diamond"></span>
+                <span class="divider-line"></span>
+              </div>
+              <p class="tagline">Keep time with the pendulum before the midnight chime.</p>
+            </header>
+
+            <nav class="menu-actions" aria-label="Main Menu Actions">
+              <button
+                id="btn-start"
+                class="menu-btn menu-btn-primary"
+                type="button"
+              >
+                <span class="btn-ornament" aria-hidden="true">&#9670;</span>
+                <span class="btn-label">Start Game</span>
+                <span class="btn-meta">Level 1</span>
+              </button>
+
+              <button
+                id="btn-levels"
+                class="menu-btn"
+                type="button"
+              >
+                <span class="btn-ornament" aria-hidden="true">&#9881;</span>
+                <span class="btn-label">Level Selection</span>
+                <span class="btn-meta">4 Chapters</span>
+              </button>
+
+              <button
+                id="btn-instructions"
+                class="menu-btn"
+                type="button"
+              >
+                <span class="btn-ornament" aria-hidden="true">&#9788;</span>
+                <span class="btn-label">Instructions</span>
+                <span class="btn-meta">How to Play</span>
+              </button>
+
+              <button
+                id="btn-sound"
+                class="menu-btn menu-btn-sound"
+                type="button"
+                aria-pressed="true"
+              >
+                <span class="btn-ornament" aria-hidden="true">&#9834;</span>
+                <span class="btn-label">Sound</span>
+                <span id="sound-status" class="btn-status is-on">ON</span>
+              </button>
+            </nav>
+          </div>
+        </section>
+
+        <!-- Level Selection Screen -->
+        <section
+          id="screen-levels"
+          class="ui-screen"
+          aria-label="Level Selection"
+          aria-hidden="true"
+        >
+          <div class="panel-card">
+            <div class="brass-rivet rivet-tl" aria-hidden="true"></div>
+            <div class="brass-rivet rivet-tr" aria-hidden="true"></div>
+            <div class="brass-rivet rivet-bl" aria-hidden="true"></div>
+            <div class="brass-rivet rivet-br" aria-hidden="true"></div>
+
+            <header class="panel-header">
+              <p class="eyebrow">CHOOSE A TIMEPIECE</p>
+              <h2 class="panel-title">Level Selection</h2>
+            </header>
+
+            <div class="level-grid" role="list">
+              <button
+                class="level-card is-unlocked"
+                type="button"
+                data-level="1"
+              >
+                <span class="level-number">LEVEL 1</span>
+                <span class="level-name">The Dusty Pendulum</span>
+                <span class="level-meta">72 BPM &bull; Ready</span>
+              </button>
+
+              <button
+                class="level-card is-locked"
+                type="button"
+                data-level="2"
+                aria-disabled="true"
+              >
+                <span class="level-number">LEVEL 2</span>
+                <span class="level-name">Twin Escapement</span>
+                <span class="level-meta">92 BPM &bull; Locked</span>
+              </button>
+
+              <button
+                class="level-card is-locked"
+                type="button"
+                data-level="3"
+                aria-disabled="true"
+              >
+                <span class="level-number">LEVEL 3</span>
+                <span class="level-name">Belfry Gearworks</span>
+                <span class="level-meta">112 BPM &bull; Locked</span>
+              </button>
+
+              <button
+                class="level-card is-locked"
+                type="button"
+                data-level="4"
+                aria-disabled="true"
+              >
+                <span class="level-number">LEVEL 4</span>
+                <span class="level-name">Midnight Cuckoo</span>
+                <span class="level-meta">128 BPM &bull; Locked</span>
+              </button>
+            </div>
+
+            <p id="level-feedback" class="panel-feedback" aria-live="polite"></p>
+
+            <div class="panel-footer">
+              <button id="btn-levels-back" class="menu-btn menu-btn-compact" type="button">
+                <span class="btn-ornament" aria-hidden="true">&larr;</span>
+                <span class="btn-label">Back to Menu</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Instructions Screen -->
+        <section
+          id="screen-instructions"
+          class="ui-screen"
+          aria-label="Instructions"
+          aria-hidden="true"
+        >
+          <div class="panel-card panel-card-wide">
+            <div class="brass-rivet rivet-tl" aria-hidden="true"></div>
+            <div class="brass-rivet rivet-tr" aria-hidden="true"></div>
+            <div class="brass-rivet rivet-bl" aria-hidden="true"></div>
+            <div class="brass-rivet rivet-br" aria-hidden="true"></div>
+
+            <header class="panel-header">
+              <p class="eyebrow">CLOCKMAKER'S MANUAL</p>
+              <h2 class="panel-title">Instructions</h2>
+            </header>
+
+            <ul class="instructions-list">
+              <li>
+                <strong>Follow the Pendulum:</strong> Watch the swinging brass pendulum and listen to the steady metronome tick.
+              </li>
+              <li>
+                <strong>Strike on the Beat:</strong> Press <kbd>Space</kbd> or click when the pendulum aligns with the center chime marker.
+              </li>
+              <li>
+                <strong>Catch the Cuckoo Cue:</strong> When the clock doors open, match the cuckoo rhythm to wind the mainspring.
+              </li>
+              <li>
+                <strong>Controls:</strong> <kbd>Space</kbd> / <kbd>Click</kbd> to chime &bull; <kbd>M</kbd> to toggle sound &bull; <kbd>Esc</kbd> to return to menu.
+              </li>
+            </ul>
+
+            <div class="panel-footer">
+              <button id="btn-instructions-back" class="menu-btn menu-btn-compact" type="button">
+                <span class="btn-ornament" aria-hidden="true">&larr;</span>
+                <span class="btn-label">Back to Menu</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Level 1 Screen -->
+        <section
+          id="screen-level"
+          class="ui-screen ui-screen-hud"
+          aria-label="Level 1"
+          aria-hidden="true"
+        >
+          <header class="level-hud-bar">
+            <div class="hud-badge">
+              <span class="hud-label">CHAPTER</span>
+              <strong id="hud-level-title" class="hud-value">LEVEL 1 &mdash; THE DUSTY PENDULUM</strong>
+            </div>
+
+            <div class="hud-controls">
+              <div class="hud-badge">
+                <span class="hud-label">TEMPO</span>
+                <strong id="hud-level-bpm" class="hud-value">72 BPM</strong>
+              </div>
+              <button id="btn-hud-sound" class="hud-btn" type="button" aria-pressed="true">
+                Sound: ON
+              </button>
+              <button id="btn-level-back" class="hud-btn" type="button">
+                Main Menu
+              </button>
+            </div>
+          </header>
+
+          <div class="level-stage-banner">
+            <p class="eyebrow">LEVEL 1 INITIALIZED</p>
+            <h2 class="stage-heading">The Dusty Pendulum</h2>
+            <p class="stage-subtext">Metronome calibrated at 72 BPM. Gameplay mechanics will be added in the next phase.</p>
+          </div>
+        </section>
+      </div>
     </div>
   </main>
 
