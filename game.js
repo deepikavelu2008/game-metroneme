@@ -228,6 +228,19 @@ const CONFIG = {
             showTutorialHints: false,
             bpm: 90,
             unlocked: false
+        },
+        3: {
+            id: 3,
+            title: "THE GRANDMASTER'S TIME VAULT",
+            objective: "Tune all mechanisms, synchronize Mech B & C & reach Exit",
+            frictionMode: "zero",
+            hasMixedFrictionSections: true,
+            worldWidth: 2240,
+            pendulumCount: 4,
+            cuckooObstaclesActive: true,
+            showTutorialHints: false,
+            bpm: 96,
+            unlocked: false
         }
     },
     palette: {
@@ -519,7 +532,224 @@ const LEVEL_ATTIC_LAYOUT = {
         y: 202,
         w: 84,
         h: 128
-    }
+    },
+    level3ExitDoor: {
+        x: 2076,
+        y: 202,
+        w: 84,
+        h: 128
+    },
+    level3Checkpoints: [
+        { id: "l3Cp1", label: "WEST VAULT CHECKPOINT", x: 896, y: 414, respawnX: 874, respawnY: 358 },
+        { id: "l3Cp2", label: "EAST RELAY CHECKPOINT", x: 1632, y: 444, respawnX: 1612, respawnY: 388 }
+    ],
+    level3Clocks: [
+        { id: "l3GrandfatherWest", style: "grandfather", x: 236, y: 452, w: 72, h: 200 },
+        { id: "l3RegulatorCenter", style: "regulator", x: 1120, y: 158, r: 66 },
+        { id: "l3CuckooVaultClock", style: "cuckoo", x: 1418, y: 166, r: 48 },
+        { id: "l3RegulatorEast", style: "regulator", x: 1848, y: 156, r: 54 }
+    ],
+    level3Gears: [
+        { x: 196, y: 310, outerRadius: 96, innerRadius: 34, teeth: 20, rotation: 0.2, speed: 0.32 },
+        { x: 368, y: 422, outerRadius: 56, innerRadius: 18, teeth: 12, rotation: 0.5, speed: -0.55 },
+        { x: 742, y: 274, outerRadius: 110, innerRadius: 38, teeth: 22, rotation: 0.1, speed: -0.26 },
+        { x: 964, y: 454, outerRadius: 68, innerRadius: 22, teeth: 14, rotation: 0.8, speed: 0.48 },
+        { x: 1326, y: 268, outerRadius: 98, innerRadius: 34, teeth: 20, rotation: 0.3, speed: 0.3 },
+        { x: 1708, y: 256, outerRadius: 114, innerRadius: 40, teeth: 24, rotation: 0.4, speed: -0.24 },
+        { x: 2056, y: 468, outerRadius: 72, innerRadius: 24, teeth: 16, rotation: 0.6, speed: 0.42 }
+    ],
+    level3Ropes: [
+        { id: "l3Rope1", x: 78, topY: 68, bottomY: 500, endStyle: "weight", swayPhase: 0.3 },
+        { id: "l3Rope2", x: 644, topY: 68, bottomY: 368, endStyle: "knot", swayPhase: 1.4 },
+        { id: "l3Rope3", x: 1492, topY: 68, bottomY: 420, endStyle: "weight", swayPhase: 2.1 },
+        { id: "l3Rope4", x: 1894, topY: 68, bottomY: 300, endStyle: "tassel", swayPhase: 0.9 }
+    ],
+    level3Pendulums: [
+        {
+            id: "l3PendulumWest",
+            mechanismId: "mechA",
+            isMetronome: true,
+            pivotX: 430,
+            pivotY: 68,
+            length: 222,
+            bobRadius: 22,
+            maxAngle: 0.36,
+            phaseOffset: 0.2,
+            speedScale: 1.0
+        },
+        {
+            id: "l3PendulumCenter",
+            mechanismId: "mechB",
+            isMetronome: true,
+            pivotX: 980,
+            pivotY: 68,
+            length: 214,
+            bobRadius: 21,
+            maxAngle: 0.34,
+            phaseOffset: Math.PI * 0.85,
+            speedScale: 1.0
+        },
+        {
+            id: "l3PendulumEast",
+            mechanismId: "mechC",
+            isMetronome: true,
+            pivotX: 1580,
+            pivotY: 68,
+            length: 216,
+            bobRadius: 22,
+            maxAngle: 0.35,
+            phaseOffset: Math.PI * 1.45,
+            speedScale: 1.0
+        },
+        {
+            id: "l3PendulumVaultCompanion",
+            mechanismId: "mechC",
+            isMetronome: false,
+            pivotX: 1916,
+            pivotY: 68,
+            length: 174,
+            bobRadius: 20,
+            maxAngle: 0.3,
+            phaseOffset: Math.PI * 0.65,
+            speedScale: 1.0
+        }
+    ],
+    level3Solids: [
+        { id: "ceiling", type: "wall", x: 0, y: 0, w: 2240, h: 68 },
+        { id: "leftWall", type: "wall", x: 0, y: 0, w: 36, h: 720 },
+        { id: "rightWall", type: "wall", x: 2204, y: 0, w: 36, h: 720 },
+        // Three connected vault wings: West Tower (High), Central Span (Zero), East Time Vault (High)
+        { id: "l3FloorLeft", type: "floor", frictionMode: "high", x: 0, y: 652, w: 740, h: 68 },
+        { id: "l3FloorMid", type: "floor", frictionMode: "zero", x: 740, y: 652, w: 760, h: 68 },
+        { id: "l3FloorRight", type: "floor", frictionMode: "high", x: 1500, y: 652, w: 740, h: 68 },
+        // West Climb -> Mech A Bridge -> Mech B Lift -> Checkpoint 1 Pier
+        { id: "l3WestStep", type: "platform", frictionMode: "high", x: 112, y: 546, w: 170, h: 24 },
+        {
+            id: "l3MoveWestBridge",
+            type: "platform",
+            frictionMode: "zero",
+            mechanismId: "mechA",
+            isMoving: true,
+            baseX: 356,
+            baseY: 492,
+            ampX: 60,
+            ampY: 0,
+            phaseOffset: 0,
+            x: 356,
+            y: 492,
+            w: 132,
+            h: 22,
+            dx: 0,
+            dy: 0
+        },
+        {
+            id: "l3MoveWestLift",
+            type: "platform",
+            frictionMode: "zero",
+            mechanismId: "mechB",
+            isMoving: true,
+            baseX: 576,
+            baseY: 438,
+            ampX: 0,
+            ampY: 54,
+            phaseOffset: Math.PI * 0.5,
+            x: 576,
+            y: 438,
+            w: 124,
+            h: 22,
+            dx: 0,
+            dy: 0
+        },
+        { id: "l3CenterPier", type: "platform", frictionMode: "high", x: 736, y: 414, w: 220, h: 24 },
+        // Central Span & Recovery -> Interconnected Mech B Lower Shuttle
+        { id: "l3RecMid1", type: "platform", frictionMode: "zero", x: 960, y: 544, w: 140, h: 24 },
+        { id: "l3CentralUpper", type: "platform", frictionMode: "zero", x: 1030, y: 396, w: 200, h: 24 },
+        {
+            id: "l3MoveVaultLower",
+            type: "platform",
+            frictionMode: "zero",
+            mechanismId: "mechB",
+            isMoving: true,
+            baseX: 1326,
+            baseY: 446,
+            ampX: 54,
+            ampY: 0,
+            phaseOffset: 0,
+            x: 1326,
+            y: 446,
+            w: 132,
+            h: 22,
+            dx: 0,
+            dy: 0
+        },
+        // East Time Vault: Checkpoint 2 Relay -> Mech C Lift -> Vault Exit Ledge
+        { id: "l3EastRelay", type: "platform", frictionMode: "high", x: 1544, y: 444, w: 164, h: 24 },
+        {
+            id: "l3MoveVaultUpper",
+            type: "platform",
+            frictionMode: "high",
+            mechanismId: "mechC",
+            isMoving: true,
+            baseX: 1736,
+            baseY: 382,
+            ampX: 0,
+            ampY: 54,
+            phaseOffset: 0,
+            x: 1736,
+            y: 382,
+            w: 130,
+            h: 22,
+            dx: 0,
+            dy: 0
+        },
+        { id: "l3RecEast1", type: "platform", frictionMode: "high", x: 1740, y: 546, w: 150, h: 24 },
+        { id: "l3RecEast2", type: "platform", frictionMode: "zero", x: 1920, y: 442, w: 140, h: 24 },
+        { id: "l3VaultExit", type: "platform", frictionMode: "zero", x: 1900, y: 330, w: 304, h: 26 }
+    ],
+    level3CuckooObstacles: [
+        {
+            id: "l3CuckooWest",
+            anchorX: 804,
+            anchorY: 204,
+            housingW: 44,
+            housingH: 34,
+            weightW: 30,
+            weightH: 48,
+            raisedY: 280,
+            loweredY: 364,
+            floorY: 414,
+            period: 3.9,
+            phaseOffset: 0.3
+        },
+        {
+            id: "l3CuckooMid",
+            anchorX: 1130,
+            anchorY: 168,
+            housingW: 46,
+            housingH: 36,
+            weightW: 32,
+            weightH: 48,
+            raisedY: 262,
+            loweredY: 346,
+            floorY: 396,
+            period: 4.5,
+            phaseOffset: 1.7
+        },
+        {
+            id: "l3CuckooVault",
+            anchorX: 1990,
+            anchorY: 68,
+            housingW: 48,
+            housingH: 40,
+            weightW: 32,
+            weightH: 50,
+            raisedY: 148,
+            loweredY: 278,
+            floorY: 330,
+            period: 5.1,
+            phaseOffset: 2.8
+        }
+    ]
 };
 
 const ROMAN_NUMERALS = [
@@ -579,6 +809,7 @@ const state = {
     cuckooLastPhases: {},
     clockGearRotation: 0,
     clockCenterXRatio: 0.5,
+    cameraX: 0,
     screenTransitionAlpha: 0,
     metronome: {
         activeNodeIndex: 1,
@@ -603,9 +834,11 @@ const state = {
     levelGears: [],
     levelSolids: [],
     landingPuffs: [],
+    checkpoints: [],
+    activeCheckpoint: null,
     progress: {
-        unlockedLevels: { 1: true, 2: false },
-        completedLevels: { 1: false, 2: false }
+        unlockedLevels: { 1: true, 2: false, 3: false },
+        completedLevels: { 1: false, 2: false, 3: false }
     },
     level1Objectives: {
         learnedPendulum: false,
@@ -1637,8 +1870,61 @@ function clearInputKeys() {
     state.keys.jumpQueued = false;
 }
 
+function isMultiMechanismLevel(levelId = state.activeLevel) {
+    return levelId === 2 || levelId === 3;
+}
+
+function getActiveWorldWidth() {
+    const cfg = getActiveLevelConfig();
+    return cfg.worldWidth || WORLD.width;
+}
+
+function getActiveExitDoor() {
+    return getActiveLevelConfig().id === 3
+        ? LEVEL_ATTIC_LAYOUT.level3ExitDoor
+        : LEVEL_ATTIC_LAYOUT.exitDoor;
+}
+
+function getActiveClocks() {
+    return getActiveLevelConfig().id === 3
+        ? LEVEL_ATTIC_LAYOUT.level3Clocks
+        : LEVEL_ATTIC_LAYOUT.clocks;
+}
+
+function getActiveRopes() {
+    return getActiveLevelConfig().id === 3
+        ? LEVEL_ATTIC_LAYOUT.level3Ropes
+        : LEVEL_ATTIC_LAYOUT.ropes;
+}
+
+function areLevel3PlatformsSynchronized() {
+    if (state.activeLevel !== 3) {
+        return false;
+    }
+    const mechB = getMechanismState("mechB");
+    const mechC = getMechanismState("mechC");
+    return (
+        mechB.repositioned &&
+        mechC.repositioned &&
+        mechB.activeNodeIndex === mechC.activeNodeIndex
+    );
+}
+
+function isLevelExitUnlocked() {
+    if (state.activeLevel === 1) {
+        return areLevel1PreExitObjectivesComplete();
+    }
+    if (state.activeLevel === 2) {
+        return getRepositionedMechanismCount() >= 2;
+    }
+    if (state.activeLevel === 3) {
+        return getRepositionedMechanismCount() >= 3 && areLevel3PlatformsSynchronized();
+    }
+    return true;
+}
+
 function getMechanismDef(mechId = state.activeMechanismId) {
-    if (state.activeLevel !== 2) {
+    if (!isMultiMechanismLevel()) {
         return {
             id: "mechA",
             shortCode: "A",
@@ -1653,7 +1939,7 @@ function getMechanismDef(mechId = state.activeMechanismId) {
 }
 
 function getMechanismState(mechId = state.activeMechanismId) {
-    const resolvedId = state.activeLevel === 2 ? mechId || "mechA" : "mechA";
+    const resolvedId = isMultiMechanismLevel() ? mechId || "mechA" : "mechA";
     if (state.mechanisms && state.mechanisms[resolvedId]) {
         return state.mechanisms[resolvedId];
     }
@@ -1678,7 +1964,7 @@ function syncActiveMetronomeMirrors() {
 }
 
 function getRepositionedMechanismCount() {
-    if (state.activeLevel !== 2) {
+    if (!isMultiMechanismLevel()) {
         return 0;
     }
     let count = 0;
@@ -1717,8 +2003,9 @@ function clampWeightRatio(ratio, mechId = state.activeMechanismId) {
 
 function getMetronomePendulum(mechId = state.activeMechanismId) {
     const pendulums = getActivePendulums();
-    if (state.activeLevel === 2) {
+    if (isMultiMechanismLevel()) {
         return (
+            pendulums.find((p) => p.mechanismId === mechId && p.isMetronome) ||
             pendulums.find((p) => p.mechanismId === mechId) ||
             pendulums.find((p) => p.isMetronome) ||
             pendulums[0]
@@ -1728,7 +2015,7 @@ function getMetronomePendulum(mechId = state.activeMechanismId) {
 }
 
 function getPendulumPhase(pendulum) {
-    if (state.activeLevel === 2 && pendulum && pendulum.mechanismId) {
+    if (isMultiMechanismLevel() && pendulum && pendulum.mechanismId) {
         const mech = getMechanismState(pendulum.mechanismId);
         return Number.isFinite(mech.phase) ? mech.phase : 0;
     }
@@ -1858,12 +2145,12 @@ function updateWeightNodeUI() {
     const node = nodes[mech.activeNodeIndex] || nodes[mechDef.defaultNodeIndex];
 
     if (state.ui.btnMechSelect) {
-        state.ui.btnMechSelect.hidden = state.activeLevel !== 2;
+        state.ui.btnMechSelect.hidden = !isMultiMechanismLevel();
         state.ui.btnMechSelect.textContent = `Mech: ${mechDef.shortCode}`;
         state.ui.btnMechSelect.style.borderColor = mechDef.accent;
     }
     if (state.ui.touchMech) {
-        state.ui.touchMech.hidden = state.activeLevel !== 2;
+        state.ui.touchMech.hidden = !isMultiMechanismLevel();
         state.ui.touchMech.textContent = `Mech ${mechDef.shortCode}`;
         state.ui.touchMech.style.borderColor = mechDef.accent;
     }
@@ -1879,7 +2166,7 @@ function updateWeightNodeUI() {
 }
 
 function selectMechanism(mechId, announce = true) {
-    if (state.activeLevel !== 2 || !CONFIG.metronome.mechanismDefs[mechId]) {
+    if (!isMultiMechanismLevel() || !CONFIG.metronome.mechanismDefs[mechId]) {
         return;
     }
 
@@ -1913,7 +2200,7 @@ function selectMechanism(mechId, announce = true) {
 }
 
 function cycleMechanism() {
-    if (state.activeLevel !== 2) {
+    if (!isMultiMechanismLevel()) {
         return;
     }
     const order = CONFIG.metronome.mechanismOrder;
@@ -1926,7 +2213,7 @@ function selectWeightNode(nodeIndex, announce = true, mechId = state.activeMecha
     if (!Number.isInteger(nodeIndex)) {
         return;
     }
-    const targetMechId = state.activeLevel === 2 ? mechId || state.activeMechanismId : "mechA";
+    const targetMechId = isMultiMechanismLevel() ? mechId || state.activeMechanismId : "mechA";
     const mechDef = getMechanismDef(targetMechId);
     const mech = getMechanismState(targetMechId);
     const node = mechDef.nodes[nodeIndex];
@@ -1934,7 +2221,7 @@ function selectWeightNode(nodeIndex, announce = true, mechId = state.activeMecha
         return;
     }
 
-    if (state.activeLevel === 2 && state.activeMechanismId !== targetMechId) {
+    if (isMultiMechanismLevel() && state.activeMechanismId !== targetMechId) {
         state.activeMechanismId = targetMechId;
     }
 
@@ -1943,7 +2230,7 @@ function selectWeightNode(nodeIndex, announce = true, mechId = state.activeMecha
     if (node.id !== mechDef.defaultNodeIndex) {
         mech.repositioned = true;
     }
-    if (state.activeLevel !== 2) {
+    if (!isMultiMechanismLevel()) {
         state.metronome.activeNodeIndex = node.id;
     }
     syncActiveMetronomeMirrors();
@@ -1968,7 +2255,7 @@ function selectWeightNode(nodeIndex, announce = true, mechId = state.activeMecha
     }
 
     if (announce && state.currentScreen === "level" && state.levelOutcome === null) {
-        const prefix = state.activeLevel === 2 ? `${mechDef.label}: ` : "Weight ";
+        const prefix = isMultiMechanismLevel() ? `${mechDef.label}: ` : "Weight ";
         showHudStatusBanner(
             `${prefix}locked at ${node.label} Node (${node.bpm} BPM)`,
             "info",
@@ -2007,7 +2294,7 @@ function screenToWorld(clientX, clientY) {
         return { x: 0, y: 0 };
     }
     return {
-        x: (canvasX - offsetX) / scale,
+        x: (canvasX - offsetX) / scale + state.cameraX,
         y: (canvasY - offsetY) / scale
     };
 }
@@ -2114,14 +2401,22 @@ function getActivePendulums() {
     if (levelCfg.id === 2) {
         return LEVEL_ATTIC_LAYOUT.level2Pendulums;
     }
+    if (levelCfg.id === 3) {
+        return LEVEL_ATTIC_LAYOUT.level3Pendulums;
+    }
     const count = levelCfg.pendulumCount || 1;
     return LEVEL_ATTIC_LAYOUT.pendulums.slice(0, count);
 }
 
 function getActiveCuckooObstacles() {
-    return getActiveLevelConfig().id === 2
-        ? LEVEL_ATTIC_LAYOUT.level2CuckooObstacles
-        : LEVEL_ATTIC_LAYOUT.cuckooObstacles;
+    const levelId = getActiveLevelConfig().id;
+    if (levelId === 2) {
+        return LEVEL_ATTIC_LAYOUT.level2CuckooObstacles;
+    }
+    if (levelId === 3) {
+        return LEVEL_ATTIC_LAYOUT.level3CuckooObstacles;
+    }
+    return LEVEL_ATTIC_LAYOUT.cuckooObstacles;
 }
 
 function resetLevelEntities() {
@@ -2130,8 +2425,12 @@ function resetLevelEntities() {
         levelCfg.id === 1
             ? LEVEL_ATTIC_LAYOUT.level1Solids
             : levelCfg.id === 2
-              ? LEVEL_ATTIC_LAYOUT.level2Solids
-              : LEVEL_ATTIC_LAYOUT.solids;
+                ? LEVEL_ATTIC_LAYOUT.level2Solids
+                : levelCfg.id === 3
+                    ? LEVEL_ATTIC_LAYOUT.level3Solids
+                    : LEVEL_ATTIC_LAYOUT.solids;
+    const sourceGears =
+        levelCfg.id === 3 ? LEVEL_ATTIC_LAYOUT.level3Gears : LEVEL_ATTIC_LAYOUT.gears;
 
     state.levelSolids = sourceSolids.map((solid) => ({
         ...solid,
@@ -2139,7 +2438,16 @@ function resetLevelEntities() {
         dx: 0,
         dy: 0
     }));
-    state.levelGears = LEVEL_ATTIC_LAYOUT.gears.map((gear) => ({ ...gear }));
+    state.levelGears = sourceGears.map((gear) => ({ ...gear }));
+    state.checkpoints =
+        levelCfg.id === 3
+            ? LEVEL_ATTIC_LAYOUT.level3Checkpoints.map((cp) => ({
+                ...cp,
+                activated: false
+            }))
+            : [];
+    state.activeCheckpoint = null;
+    state.cameraX = 0;
     state.landingPuffs = [];
     state.platformGlideSoundTimer = 0;
     state.platformPrevVelSign = {};
@@ -2150,7 +2458,9 @@ function resetLevelEntities() {
     state.activeMechanismId = "mechA";
     state.mechanisms = {};
 
-    const mechIds = levelCfg.id === 2 ? CONFIG.metronome.mechanismOrder : ["mechA"];
+    const mechIds = isMultiMechanismLevel(levelCfg.id)
+        ? CONFIG.metronome.mechanismOrder
+        : ["mechA"];
     for (const mechId of mechIds) {
         const def = getMechanismDef(mechId);
         const defaultNode = def.nodes[def.defaultNodeIndex] || def.nodes[0];
@@ -2252,8 +2562,9 @@ function drawRoundedRectPath(ctx, x, y, w, h, radius) {
 
 function clampPlayerToRoomBounds() {
     const player = state.player;
+    const worldW = getActiveWorldWidth();
     const minX = 36;
-    const maxX = WORLD.width - 36 - player.w;
+    const maxX = worldW - 36 - player.w;
     const minY = 68;
 
     if (player.x < minX) {
@@ -2404,13 +2715,13 @@ function updateMovingPlatforms(dt = 0) {
         const prevX = solid.x;
         const prevY = solid.y;
         const drivePhase =
-            state.activeLevel === 2 && solid.mechanismId
+            isMultiMechanismLevel() && solid.mechanismId
                 ? getMechanismState(solid.mechanismId).phase
                 : state.pendulumPhase;
         const wave = Math.sin(drivePhase + (solid.phaseOffset || 0));
         const rawNextX = solid.baseX + wave * (solid.ampX || 0);
         const rawNextY = solid.baseY + wave * (solid.ampY || 0);
-        const nextX = clamp(rawNextX, 36, WORLD.width - 36 - solid.w);
+        const nextX = clamp(rawNextX, 36, getActiveWorldWidth() - 36 - solid.w);
         const nextY = clamp(rawNextY, 68, 652 - solid.h);
         solid.dx = nextX - prevX;
         solid.dy = nextY - prevY;
@@ -2550,7 +2861,7 @@ function updatePlayer(dt) {
     // Horizontal acceleration and deceleration using active surface friction
     const activeProfile =
         CONFIG.frictionProfiles[
-            player.onGround ? player.surfaceFriction || state.frictionMode : state.frictionMode
+        player.onGround ? player.surfaceFriction || state.frictionMode : state.frictionMode
         ] || CONFIG.frictionProfiles.high;
 
     if (moveDir !== 0) {
@@ -2666,19 +2977,48 @@ function updatePlayer(dt) {
     player.squashY += (1 - player.squashY) * recover;
 
     updateLandingPuffs(dt);
+
+    // Activate Chrono Checkpoints when the player reaches them safely
+    if (state.checkpoints.length > 0 && player.onGround) {
+        const playerCenterX = player.x + player.w * 0.5;
+        const playerBottom = player.y + player.h;
+        for (const cp of state.checkpoints) {
+            if (
+                !cp.activated &&
+                Math.abs(playerCenterX - cp.x) <= 30 &&
+                Math.abs(playerBottom - cp.y) <= 22
+            ) {
+                cp.activated = true;
+                state.activeCheckpoint = cp;
+                playCuckooChime();
+                spawnLandingPuffs(cp.x, cp.y, 10, "245, 212, 134");
+                showHudStatusBanner(
+                    `${cp.label} activated — safe respawn locked!`,
+                    "success",
+                    2.2
+                );
+            }
+        }
+    }
+
+    // Smooth camera follow for multi-screen levels (Level 3)
+    const maxCameraX = Math.max(0, getActiveWorldWidth() - WORLD.width);
+    const targetCameraX = clamp(player.x + player.w * 0.5 - WORLD.width * 0.45, 0, maxCameraX);
+    state.cameraX += (targetCameraX - state.cameraX) * Math.min(1, dt * 6.5);
 }
 
 function drawAtticRoomBackground(ctx, elapsedTime) {
+    const worldW = getActiveWorldWidth();
     const wallGrad = ctx.createLinearGradient(0, 0, 0, WORLD.height);
     wallGrad.addColorStop(0, "#15100c");
     wallGrad.addColorStop(0.55, "#1f1711");
     wallGrad.addColorStop(1, "#120d0a");
     ctx.fillStyle = wallGrad;
-    ctx.fillRect(0, 0, WORLD.width, WORLD.height);
+    ctx.fillRect(0, 0, worldW, WORLD.height);
 
     // Vertical timber wall boards
     ctx.lineWidth = 1;
-    for (let x = 80; x < WORLD.width; x += 80) {
+    for (let x = 80; x < worldW; x += 80) {
         ctx.strokeStyle = "rgba(7, 5, 4, 0.52)";
         ctx.beginPath();
         ctx.moveTo(x, 68);
@@ -2707,49 +3047,54 @@ function drawAtticRoomBackground(ctx, elapsedTime) {
     ctx.stroke();
 
     ctx.beginPath();
-    ctx.moveTo(1244, 68);
-    ctx.lineTo(860, 68);
-    ctx.lineTo(1244, 250);
+    ctx.moveTo(worldW - 36, 68);
+    ctx.lineTo(worldW - 420, 68);
+    ctx.lineTo(worldW - 36, 250);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
 
-    // Attic arched window & moonlight shaft
-    const winX = 640;
-    const winY = 172;
-    const winR = 46;
-    const glow = ctx.createRadialGradient(winX, winY, 10, winX, winY, 260);
-    glow.addColorStop(0, "rgba(164, 194, 224, 0.16)");
-    glow.addColorStop(0.5, "rgba(229, 190, 115, 0.06)");
-    glow.addColorStop(1, "rgba(0, 0, 0, 0)");
-    ctx.fillStyle = glow;
-    ctx.fillRect(winX - 260, winY - 120, 520, 420);
+    // Attic arched windows & moonlight shafts across single or multi-screen rooms
+    const windowXs = worldW > WORLD.width ? [520, 1140, 1740] : [640];
+    for (const winX of windowXs) {
+        const winY = 172;
+        const winR = 46;
+        const glow = ctx.createRadialGradient(winX, winY, 10, winX, winY, 260);
+        glow.addColorStop(0, "rgba(164, 194, 224, 0.16)");
+        glow.addColorStop(0.5, "rgba(229, 190, 115, 0.06)");
+        glow.addColorStop(1, "rgba(0, 0, 0, 0)");
+        ctx.fillStyle = glow;
+        ctx.fillRect(winX - 260, winY - 120, 520, 420);
 
-    ctx.fillStyle = "#19212a";
-    ctx.strokeStyle = "rgba(182, 137, 66, 0.45)";
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(winX, winY, winR, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
+        ctx.fillStyle = "#16212c";
+        ctx.strokeStyle = "rgba(229, 190, 115, 0.45)";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(winX, winY, winR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
 
-    ctx.strokeStyle = "rgba(26, 19, 13, 0.9)";
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.moveTo(winX - winR, winY);
-    ctx.lineTo(winX + winR, winY);
-    ctx.moveTo(winX, winY - winR);
-    ctx.lineTo(winX, winY + winR);
-    ctx.stroke();
+        ctx.strokeStyle = "rgba(18, 13, 9, 0.9)";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(winX - winR, winY);
+        ctx.lineTo(winX + winR, winY);
+        ctx.moveTo(winX, winY - winR);
+        ctx.lineTo(winX, winY + winR);
+        ctx.stroke();
+    }
 
-    // Warm swaying hanging lantern light over left/mid attic
-    const lanternX = 320 + Math.sin(elapsedTime * 0.7) * 6;
-    const lanternGrad = ctx.createRadialGradient(lanternX, 135, 8, lanternX, 135, 290);
-    lanternGrad.addColorStop(0, "rgba(246, 192, 98, 0.2)");
-    lanternGrad.addColorStop(0.45, "rgba(218, 138, 52, 0.08)");
-    lanternGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
-    ctx.fillStyle = lanternGrad;
-    ctx.fillRect(0, 68, 700, 460);
+    // Warm swaying hanging lantern light over attic & vault wings
+    const lanternXs = worldW > WORLD.width ? [320, 1220, 1920] : [320];
+    for (const baseLx of lanternXs) {
+        const lanternX = baseLx + Math.sin(elapsedTime * 0.7) * 6;
+        const lanternGrad = ctx.createRadialGradient(lanternX, 135, 8, lanternX, 135, 290);
+        lanternGrad.addColorStop(0, "rgba(246, 192, 98, 0.2)");
+        lanternGrad.addColorStop(0.45, "rgba(218, 138, 52, 0.08)");
+        lanternGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
+        ctx.fillStyle = lanternGrad;
+        ctx.fillRect(baseLx - 320, 68, 660, 460);
+    }
 
     ctx.restore();
 }
@@ -3031,7 +3376,7 @@ function drawLevelPendulums(ctx, pendulums) {
         const mechDef = getMechanismDef(mechId);
         const mech = getMechanismState(mechId);
         const isSelectedMech =
-            state.activeLevel === 2 && p.isMetronome && state.activeMechanismId === mechId;
+            isMultiMechanismLevel() && p.isMetronome && state.activeMechanismId === mechId;
         const accentColor = p.isMetronome ? mechDef.accent : CONFIG.palette.brassLight;
 
         const angle = getPendulumAngle(p);
@@ -3098,8 +3443,8 @@ function drawLevelPendulums(ctx, pendulums) {
             ctx.globalAlpha = 1;
         }
 
-        // Level 2 mechanism nameplate at pivot ("MECH A · 116", active halo)
-        if (state.activeLevel === 2 && p.isMetronome) {
+        // Multi-mechanism nameplate at pivot ("A · 116 BPM", active halo)
+        if (isMultiMechanismLevel() && p.isMetronome) {
             const plateW = 86;
             const plateH = 18;
             const plateX = p.pivotX - plateW * 0.5;
@@ -3126,8 +3471,8 @@ function drawLevelPendulums(ctx, pendulums) {
         ctx.strokeStyle = isSelectedMech
             ? mechDef.accentGlow
             : p.isMetronome
-              ? "rgba(229, 190, 115, 0.22)"
-              : "rgba(229, 190, 115, 0.1)";
+                ? "rgba(229, 190, 115, 0.22)"
+                : "rgba(229, 190, 115, 0.1)";
         ctx.lineWidth = isSelectedMech ? 1.4 : 1;
         ctx.setLineDash([4, 6]);
         ctx.beginPath();
@@ -3180,7 +3525,7 @@ function drawLevelPendulums(ctx, pendulums) {
 
             // Grooved brass slide rail between permitted nodes
             ctx.strokeStyle =
-                state.activeLevel === 2 ? mechDef.accentGlow : "rgba(255, 229, 158, 0.55)";
+                isMultiMechanismLevel() ? mechDef.accentGlow : "rgba(255, 229, 158, 0.55)";
             ctx.lineWidth = 2.4;
             ctx.beginPath();
             ctx.moveTo(startPos.x, startPos.y);
@@ -3198,7 +3543,7 @@ function drawLevelPendulums(ctx, pendulums) {
                 if (isActive) {
                     const auraRadius = (isSelectedMech ? 15 : 13) + Math.sin(state.elapsedTime * 5) * 2;
                     ctx.strokeStyle =
-                        state.activeLevel === 2 ? mechDef.accentGlow : "rgba(255, 231, 168, 0.45)";
+                        isMultiMechanismLevel() ? mechDef.accentGlow : "rgba(255, 231, 168, 0.45)";
                     ctx.lineWidth = 2;
                     ctx.beginPath();
                     ctx.arc(nodePos.x, nodePos.y, auraRadius, 0, Math.PI * 2);
@@ -3209,8 +3554,8 @@ function drawLevelPendulums(ctx, pendulums) {
                 ctx.strokeStyle = isHovered
                     ? "#fff6d6"
                     : isActive
-                      ? accentColor
-                      : "rgba(229, 190, 115, 0.52)";
+                        ? accentColor
+                        : "rgba(229, 190, 115, 0.52)";
                 ctx.lineWidth = isHovered || isActive ? 2.2 : 1.4;
                 ctx.beginPath();
                 ctx.arc(nodePos.x, nodePos.y, isHovered ? 12 : 9.5, 0, Math.PI * 2);
@@ -3347,17 +3692,17 @@ function drawCuckooObstacles(ctx, obstacles) {
         const obsState = isActiveLevel
             ? getCuckooObstacleState(obs, state.cuckooClockTime)
             : {
-                  phase: "inactive",
-                  cycleProgress: 0,
-                  progress: 0,
-                  isBlocking: false,
-                  rect: {
-                      x: obs.anchorX - obs.weightW * 0.5,
-                      y: obs.raisedY,
-                      w: obs.weightW,
-                      h: obs.weightH
-                  }
-              };
+                phase: "inactive",
+                cycleProgress: 0,
+                progress: 0,
+                isBlocking: false,
+                rect: {
+                    x: obs.anchorX - obs.weightW * 0.5,
+                    y: obs.raisedY,
+                    w: obs.weightW,
+                    h: obs.weightH
+                }
+            };
         const box = obsState.rect;
         const isWarning = isActiveLevel && obsState.phase === "warning";
         const isBlocking =
@@ -3414,10 +3759,10 @@ function drawCuckooObstacles(ctx, obstacles) {
         ctx.strokeStyle = !isActiveLevel
             ? "rgba(182, 137, 66, 0.35)"
             : isWarning
-              ? "#ffaa5c"
-              : obsState.phase === "safe"
-                ? "#8dc48a"
-                : CONFIG.palette.brassLight;
+                ? "#ffaa5c"
+                : obsState.phase === "safe"
+                    ? "#8dc48a"
+                    : CONFIG.palette.brassLight;
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.moveTo(obs.anchorX, hy - 12);
@@ -3433,10 +3778,10 @@ function drawCuckooObstacles(ctx, obstacles) {
         ctx.fillStyle = !isActiveLevel
             ? "rgba(180, 165, 140, 0.45)"
             : isWarning
-              ? "#ff9e52"
-              : isBlocking
-                ? "#cf766b"
-                : "#8dc48a";
+                ? "#ff9e52"
+                : isBlocking
+                    ? "#cf766b"
+                    : "#8dc48a";
         ctx.beginPath();
         ctx.arc(obs.anchorX, hy + 8, 4, 0, Math.PI * 2);
         ctx.fill();
@@ -3447,17 +3792,17 @@ function drawCuckooObstacles(ctx, obstacles) {
         ctx.fillStyle = !isActiveLevel
             ? "rgba(220, 205, 180, 0.52)"
             : isWarning
-              ? "#ffba75"
-              : isBlocking
-                ? "#eba096"
-                : "#a9dba6";
+                ? "#ffba75"
+                : isBlocking
+                    ? "#eba096"
+                    : "#a9dba6";
         const statusTag = !isActiveLevel
             ? "INACTIVE"
             : isWarning
-              ? "WARN"
-              : isBlocking
-                ? "WAIT"
-                : "OPEN";
+                ? "WARN"
+                : isBlocking
+                    ? "WAIT"
+                    : "OPEN";
         ctx.fillText(statusTag, obs.anchorX, hy - 14);
 
         const barW = obs.housingW - 14;
@@ -3640,11 +3985,11 @@ function drawMovingPlatformTracks(ctx, solids) {
         const endY = solid.baseY + (solid.ampY || 0) + solid.h * 0.5;
 
         const mechDef =
-            state.activeLevel === 2 && solid.mechanismId
+            isMultiMechanismLevel() && solid.mechanismId
                 ? getMechanismDef(solid.mechanismId)
                 : null;
         const drivePhase =
-            state.activeLevel === 2 && solid.mechanismId
+            isMultiMechanismLevel() && solid.mechanismId
                 ? getMechanismState(solid.mechanismId).phase
                 : state.pendulumPhase;
         ctx.strokeStyle = mechDef ? mechDef.accentGlow : "rgba(229, 190, 115, 0.28)";
@@ -3735,8 +4080,8 @@ function drawWoodenPlatforms(ctx, solids) {
         ctx.strokeStyle = isZeroFriction
             ? "rgba(156, 219, 250, 0.72)"
             : solid.isMoving
-              ? "#ffe39f"
-              : "rgba(229, 190, 115, 0.52)";
+                ? "#ffe39f"
+                : "rgba(229, 190, 115, 0.52)";
         ctx.lineWidth = solid.isMoving ? 1.8 : 1.5;
         drawRoundedRectPath(ctx, x + 0.5, y + 0.5, w - 1, h - 1, 4);
         ctx.stroke();
@@ -3744,7 +4089,7 @@ function drawWoodenPlatforms(ctx, solids) {
         // Center gear / mechanism badge on moving platforms
         if (solid.isMoving) {
             const mechDef =
-                state.activeLevel === 2 && solid.mechanismId
+                isMultiMechanismLevel() && solid.mechanismId
                     ? getMechanismDef(solid.mechanismId)
                     : null;
             if (mechDef) {
@@ -3866,12 +4211,7 @@ function drawExitDoor(ctx, door, elapsedTime) {
     }
 
     // Small glowing peep window
-    const exitUnlocked =
-        state.activeLevel === 1
-            ? areLevel1PreExitObjectivesComplete()
-            : state.activeLevel === 2
-              ? getRepositionedMechanismCount() >= 2
-              : true;
+    const exitUnlocked = isLevelExitUnlocked();
     ctx.fillStyle = exitUnlocked ? "#f4c975" : "#5a4632";
     ctx.strokeStyle = CONFIG.palette.brassDark;
     ctx.lineWidth = 2;
@@ -3891,7 +4231,7 @@ function drawExitDoor(ctx, door, elapsedTime) {
     ctx.fillRect(x + 2, y + h - 28, 8, 5);
 
     // EXIT / LOCKED plaque above door
-    const plaqueW = state.activeLevel === 2 && !exitUnlocked ? 92 : 68;
+    const plaqueW = isMultiMechanismLevel() && !exitUnlocked ? 96 : 68;
     const plaqueH = 20;
     const plaqueX = centerX - plaqueW * 0.5;
     const plaqueY = y - 28;
@@ -3908,9 +4248,11 @@ function drawExitDoor(ctx, door, elapsedTime) {
     ctx.textBaseline = "middle";
     const plaqueLabel = exitUnlocked
         ? "EXIT"
-        : state.activeLevel === 2
-          ? `TUNE 2 MECHS`
-          : "LOCKED";
+        : state.activeLevel === 3
+            ? "SYNC B=C"
+            : state.activeLevel === 2
+                ? "TUNE 2 MECHS"
+                : "LOCKED";
     ctx.fillText(plaqueLabel, centerX, plaqueY + plaqueH * 0.53);
 
     ctx.restore();
@@ -3959,8 +4301,8 @@ function drawPlayer(ctx, player, elapsedTime) {
     const armSwing = isWalking
         ? Math.sin(player.walkCycle) * 4.2
         : isJumping
-          ? clamp(-player.vy * 0.014, -5, 4)
-          : Math.sin(elapsedTime * 2.2) * 1.1;
+            ? clamp(-player.vy * 0.014, -5, 4)
+            : Math.sin(elapsedTime * 2.2) * 1.1;
 
     const lean = isJumping
         ? clamp(player.vx * 0.00032, -0.075, 0.075)
@@ -4175,15 +4517,67 @@ function drawLevelTutorialHints(ctx) {
     ctx.restore();
 }
 
-function drawLevel2RoomDividers(ctx) {
-    if (state.activeLevel !== 2) {
+function drawCheckpoints(ctx, checkpoints, elapsedTime) {
+    if (!checkpoints || checkpoints.length === 0) {
         return;
     }
 
-    const dividers = [
-        { x: 460, leftLabel: "HIGH FRICTION", rightLabel: "ZERO FRICTION" },
-        { x: 900, leftLabel: "ZERO FRICTION", rightLabel: "HIGH FRICTION" }
-    ];
+    ctx.save();
+    for (const cp of checkpoints) {
+        const isLit = Boolean(cp.activated);
+        const pulse = isLit ? 0.55 + Math.sin(elapsedTime * 4) * 0.2 : 0.2;
+
+        // Brass pedestal post
+        ctx.fillStyle = "#2b1d13";
+        ctx.strokeStyle = isLit ? "#ffe39f" : "rgba(182, 137, 66, 0.5)";
+        ctx.lineWidth = 1.5;
+        drawRoundedRectPath(ctx, cp.x - 4, cp.y - 36, 8, 36, 3);
+        ctx.fill();
+        ctx.stroke();
+
+        // Lantern beacon atop pedestal
+        if (isLit) {
+            const halo = ctx.createRadialGradient(cp.x, cp.y - 42, 4, cp.x, cp.y - 42, 34);
+            halo.addColorStop(0, `rgba(255, 224, 140, ${pulse.toFixed(2)})`);
+            halo.addColorStop(1, "rgba(0, 0, 0, 0)");
+            ctx.fillStyle = halo;
+            ctx.beginPath();
+            ctx.arc(cp.x, cp.y - 42, 34, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        ctx.fillStyle = isLit ? "#ffe394" : "#4a3726";
+        ctx.strokeStyle = isLit ? "#fff5d2" : CONFIG.palette.brassMid;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(cp.x, cp.y - 42, 8.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = isLit ? "#fff3cf" : "rgba(240, 228, 205, 0.68)";
+        ctx.font = '700 9px Georgia, "Times New Roman", serif';
+        ctx.textAlign = "center";
+        ctx.textBaseline = "bottom";
+        ctx.fillText(isLit ? "SAVED" : "CHECKPOINT", cp.x, cp.y - 54);
+    }
+    ctx.restore();
+}
+
+function drawLevel2RoomDividers(ctx) {
+    if (!isMultiMechanismLevel()) {
+        return;
+    }
+
+    const dividers =
+        state.activeLevel === 3
+            ? [
+                { x: 740, leftLabel: "HIGH FRICTION", rightLabel: "ZERO FRICTION" },
+                { x: 1500, leftLabel: "ZERO FRICTION", rightLabel: "HIGH FRICTION" }
+            ]
+            : [
+                { x: 460, leftLabel: "HIGH FRICTION", rightLabel: "ZERO FRICTION" },
+                { x: 900, leftLabel: "ZERO FRICTION", rightLabel: "HIGH FRICTION" }
+            ];
 
     ctx.save();
     for (const div of dividers) {
@@ -4227,19 +4621,21 @@ function renderAtticLevel(ctx) {
     ctx.save();
     ctx.translate(offsetX, offsetY);
     ctx.scale(scale, scale);
+    ctx.translate(-state.cameraX, 0);
 
     drawAtticRoomBackground(ctx, elapsedTime);
     drawLevel2RoomDividers(ctx);
     drawLevelGears(ctx, state.levelGears);
-    drawLevelRopes(ctx, LEVEL_ATTIC_LAYOUT.ropes, elapsedTime);
-    drawLevelAntiqueClocks(ctx, LEVEL_ATTIC_LAYOUT.clocks, elapsedTime);
+    drawLevelRopes(ctx, getActiveRopes(), elapsedTime);
+    drawLevelAntiqueClocks(ctx, getActiveClocks(), elapsedTime);
     drawMovingPlatformTracks(ctx, activeSolids);
     drawCuckooObstacles(ctx, activeCuckoos);
     drawLevelPendulums(ctx, activePendulums);
     drawLevelWallsAndFloor(ctx, activeSolids);
     drawWoodenPlatforms(ctx, activeSolids);
+    drawCheckpoints(ctx, state.checkpoints, elapsedTime);
     drawStartPoint(ctx, LEVEL_ATTIC_LAYOUT.playerSpawn);
-    drawExitDoor(ctx, LEVEL_ATTIC_LAYOUT.exitDoor, elapsedTime);
+    drawExitDoor(ctx, getActiveExitDoor(), elapsedTime);
     drawLevelTutorialHints(ctx);
     drawPlayer(ctx, state.player, elapsedTime);
 
@@ -4415,7 +4811,7 @@ function updateHudTelemetry() {
     }
 
     if (state.ui.hudTempoDot) {
-        const phase = state.activeLevel === 2 ? activeMech.phase : state.pendulumPhase;
+        const phase = isMultiMechanismLevel() ? activeMech.phase : state.pendulumPhase;
         const onBeat = !state.isPaused && Math.abs(Math.sin(phase)) < 0.28;
         state.ui.hudTempoDot.classList.toggle("is-beat", onBeat);
     }
@@ -4426,6 +4822,15 @@ function updateHudTelemetry() {
             tuned >= 2
                 ? "Mechanisms tuned — wait for cuckoo weights & reach Exit!"
                 : `Tune at least 2 mechanisms (${tuned}/2) via Q or click weights`;
+    } else if (state.activeLevel === 3 && state.ui.hudObjective && state.levelOutcome === null) {
+        const tuned = getRepositionedMechanismCount();
+        const synced = areLevel3PlatformsSynchronized();
+        if (tuned >= 3 && synced) {
+            state.ui.hudObjective.textContent =
+                "Time Vault synchronized! Reach the East Exit Door!";
+        } else {
+            state.ui.hudObjective.textContent = `Tune all 3 mechs (${tuned}/3) & match Mech B = C nodes (${synced ? "Synced" : "Unsynced"})`;
+        }
     }
 
     updateLevel1ObjectivesUI();
@@ -4475,6 +4880,10 @@ function showHudModal(mode, eyebrow, title, message) {
         const nextLevelId = state.activeLevel + 1;
         const hasNextRoom = mode === "success" && isLevelUnlocked(nextLevelId);
         state.ui.btnNextLevel.hidden = !hasNextRoom;
+        const nextLabel = state.ui.btnNextLevel.querySelector(".btn-label");
+        if (nextLabel && hasNextRoom) {
+            nextLabel.textContent = `Continue to Level ${nextLevelId}`;
+        }
     }
     if (state.ui.btnOverlayRestart) {
         const restartLabel = state.ui.btnOverlayRestart.querySelector(".btn-label");
@@ -4583,28 +4992,37 @@ function triggerLevelSuccess() {
 
     const isLevel1 = state.activeLevel === 1;
     const isLevel2 = state.activeLevel === 2;
+    const isLevel3 = state.activeLevel === 3;
     const eyebrow = isLevel1
         ? "LEVEL 1 VICTORY"
         : isLevel2
-          ? "LEVEL 2 VICTORY"
-          : "CHAPTER COMPLETE";
+            ? "LEVEL 2 VICTORY"
+            : isLevel3
+                ? "LEVEL 3 VICTORY"
+                : "CHAPTER COMPLETE";
     const title = isLevel1
         ? "THE CLOCKMAKER'S ATTIC COMPLETE"
         : isLevel2
-          ? "YOU HAVE MASTERED THE CUCKOO METRONOME!"
-          : "Success!";
+            ? "YOU HAVE MASTERED THE CUCKOO METRONOME!"
+            : isLevel3
+                ? "THE GRANDMASTER'S TIME VAULT COMPLETE!"
+                : "Success!";
     const message = isLevel1
-        ? "All 5 Level 1 objectives completed! You mastered pendulum timing, moving platforms, and friction control."
+        ? "All 5 Level 1 objectives completed! Level 2 is now unlocked."
         : isLevel2
-          ? "You conquered both rooms, independent multi-node mechanisms, mixed friction floors, and asynchronous cuckoo weights."
-          : "You navigated the clockmaker's attic and reached the Exit Door.";
+            ? "You conquered the Unsynchronized Clockwork! Level 3 (The Grandmaster's Time Vault) is now unlocked."
+            : isLevel3
+                ? "YOU HAVE MASTERED THE CUCKOO METRONOME! You synchronized the Grandmaster's Time Vault from end to end."
+                : "You navigated the clockmaker's attic and reached the Exit Door.";
 
     showHudStatusBanner(
         isLevel1
-            ? "LEVEL 1 VICTORY! All objectives completed."
+            ? "LEVEL 1 VICTORY! Level 2 unlocked."
             : isLevel2
-              ? "YOU HAVE MASTERED THE CUCKOO METRONOME!"
-              : "SUCCESS! You reached the attic exit door.",
+                ? "YOU HAVE MASTERED THE CUCKOO METRONOME! Level 3 unlocked!"
+                : isLevel3
+                    ? "LEVEL 3 VICTORY! Grandmaster's Time Vault mastered!"
+                    : "SUCCESS! You reached the attic exit door.",
         "success",
         0
     );
@@ -4637,15 +5055,38 @@ function triggerLevelFailure(reason) {
     );
 }
 
+function restoreAtCheckpointOrFail(reason) {
+    if (state.activeLevel === 3 && state.activeCheckpoint) {
+        const cp = state.activeCheckpoint;
+        state.player.x = cp.respawnX;
+        state.player.y = cp.respawnY;
+        state.player.vx = 0;
+        state.player.vy = 0;
+        state.player.onGround = true;
+        state.player.standingPlatformId = null;
+        clearInputKeys();
+        playCuckooChime();
+        spawnLandingPuffs(cp.respawnX + 16, cp.respawnY + 56, 8, "245, 212, 134");
+        showHudStatusBanner(
+            `Restored at ${cp.label}!`,
+            "info",
+            1.9
+        );
+        return;
+    }
+
+    triggerLevelFailure(reason);
+}
+
 function checkLevelObjectivesAndHazards(dt = 0) {
-    if (state.activeLevel === 2 && state.level1Objectives.exitWarnCooldown > 0 && dt > 0) {
+    if (isMultiMechanismLevel() && state.level1Objectives.exitWarnCooldown > 0 && dt > 0) {
         state.level1Objectives.exitWarnCooldown = Math.max(
             0,
             state.level1Objectives.exitWarnCooldown - dt
         );
     }
 
-    if (aabbOverlaps(state.player, LEVEL_ATTIC_LAYOUT.exitDoor)) {
+    if (aabbOverlaps(state.player, getActiveExitDoor())) {
         if (state.activeLevel === 1 && !areLevel1PreExitObjectivesComplete()) {
             if (state.level1Objectives.exitWarnCooldown <= 0) {
                 state.level1Objectives.exitWarnCooldown = 2.0;
@@ -4656,7 +5097,7 @@ function checkLevelObjectivesAndHazards(dt = 0) {
                     2.0
                 );
             }
-        } else if (state.activeLevel === 2 && getRepositionedMechanismCount() < 2) {
+        } else if (state.activeLevel === 2 && !isLevelExitUnlocked()) {
             if (state.level1Objectives.exitWarnCooldown <= 0) {
                 state.level1Objectives.exitWarnCooldown = 2.0;
                 const tuned = getRepositionedMechanismCount();
@@ -4667,6 +5108,20 @@ function checkLevelObjectivesAndHazards(dt = 0) {
                     2.0
                 );
             }
+        } else if (state.activeLevel === 3 && !isLevelExitUnlocked()) {
+            if (state.level1Objectives.exitWarnCooldown <= 0) {
+                state.level1Objectives.exitWarnCooldown = 2.0;
+                const tuned = getRepositionedMechanismCount();
+                const synced = areLevel3PlatformsSynchronized();
+                playTone(240, 0.07, "triangle", 0.04);
+                const msg =
+                    tuned < 3
+                        ? `Vault locked — tune all 3 mechanisms (${tuned}/3)!`
+                        : !synced
+                            ? "Vault locked — set Mech B & Mech C to the same node to synchronize platforms!"
+                            : "Vault locked!";
+                showHudStatusBanner(msg, "info", 2.2);
+            }
         } else {
             triggerLevelSuccess();
             return;
@@ -4674,7 +5129,7 @@ function checkLevelObjectivesAndHazards(dt = 0) {
     }
 
     if (state.player.y > WORLD.height) {
-        triggerLevelFailure("You fell out of the attic.");
+        restoreAtCheckpointOrFail("You fell out of the attic.");
         return;
     }
 
@@ -4683,7 +5138,7 @@ function checkLevelObjectivesAndHazards(dt = 0) {
         const bobX = p.pivotX + Math.sin(angle) * p.length;
         const bobY = p.pivotY + Math.cos(angle) * p.length;
         if (circleOverlapsRect(bobX, bobY, p.bobRadius * 0.8, state.player)) {
-            triggerLevelFailure("Struck by a swinging pendulum.");
+            restoreAtCheckpointOrFail("Struck by a swinging pendulum.");
             return;
         }
     }
@@ -4695,14 +5150,16 @@ function restartLevel() {
 }
 
 function updateMetronome(dt) {
-    const mechIds = state.activeLevel === 2 ? CONFIG.metronome.mechanismOrder : ["mechA"];
+    const mechIds = isMultiMechanismLevel()
+        ? CONFIG.metronome.mechanismOrder
+        : ["mechA"];
 
     for (const mechId of mechIds) {
         const mech = getMechanismState(mechId);
         const nodes = getActiveWeightNodes(mechId);
         const isDraggingThis =
             state.metronome.isDragging &&
-            (state.activeLevel !== 2 || state.metronome.draggingMechId === mechId);
+            (!isMultiMechanismLevel() || state.metronome.draggingMechId === mechId);
 
         if (isDraggingThis) {
             mech.weightRatio = clampWeightRatio(mech.weightRatio, mechId);
@@ -4721,7 +5178,7 @@ function updateMetronome(dt) {
         mech.phase += angularSpeed * dt;
 
         // Tick audio follows the active selected mechanism to stay clean in multi-pendulum rooms
-        if (mechId === state.activeMechanismId || state.activeLevel !== 2) {
+        if (mechId === state.activeMechanismId || !isMultiMechanismLevel()) {
             const prevSin = Math.sin(prevPhase);
             const currSin = Math.sin(mech.phase);
             if ((prevSin < 0 && currSin >= 0) || (prevSin > 0 && currSin <= 0)) {
@@ -4891,11 +5348,11 @@ function isLevelCompleted(levelNumber) {
 }
 
 function syncProgressToConfig() {
-    if (CONFIG.levels[1]) {
-        CONFIG.levels[1].unlocked = true;
-    }
-    if (CONFIG.levels[2]) {
-        CONFIG.levels[2].unlocked = Boolean(state.progress.unlockedLevels[2]);
+    for (const levelId of [1, 2, 3]) {
+        if (CONFIG.levels[levelId]) {
+            CONFIG.levels[levelId].unlocked =
+                levelId === 1 ? true : Boolean(state.progress.unlockedLevels[levelId]);
+        }
     }
 }
 
@@ -4913,6 +5370,7 @@ function saveProgress() {
 function loadProgress() {
     let completed1 = false;
     let completed2 = false;
+    let completed3 = false;
 
     try {
         const raw = window.localStorage.getItem(CONFIG.progressStorageKey);
@@ -4920,19 +5378,26 @@ function loadProgress() {
             const parsed = JSON.parse(raw);
             completed1 = Boolean(parsed && parsed.completedLevels && parsed.completedLevels[1]);
             completed2 = Boolean(parsed && parsed.completedLevels && parsed.completedLevels[2]);
+            completed3 = Boolean(parsed && parsed.completedLevels && parsed.completedLevels[3]);
         }
     } catch (_err) {
         completed1 = false;
         completed2 = false;
+        completed3 = false;
     }
+
+    const validCompleted2 = completed1 && completed2;
+    const validCompleted3 = validCompleted2 && completed3;
 
     state.progress.completedLevels = {
         1: completed1,
-        2: completed1 && completed2
+        2: validCompleted2,
+        3: validCompleted3
     };
     state.progress.unlockedLevels = {
         1: true,
-        2: completed1
+        2: completed1,
+        3: validCompleted2
     };
     syncProgressToConfig();
 }
@@ -4945,6 +5410,9 @@ function markLevelCompleted(levelNumber) {
     state.progress.unlockedLevels[1] = true;
     if (levelNumber === 1) {
         state.progress.unlockedLevels[2] = true;
+    } else if (levelNumber === 2) {
+        state.progress.unlockedLevels[2] = true;
+        state.progress.unlockedLevels[3] = true;
     }
     syncProgressToConfig();
     saveProgress();
@@ -4952,7 +5420,7 @@ function markLevelCompleted(levelNumber) {
 }
 
 function renderLevelSelectionUI() {
-    for (const levelId of [1, 2]) {
+    for (const levelId of [1, 2, 3]) {
         const unlocked = isLevelUnlocked(levelId);
         const completed = isLevelCompleted(levelId);
         const card = document.getElementById(`level-card-${levelId}`);
@@ -4983,7 +5451,7 @@ function renderLevelSelectionUI() {
 
         if (completionText) {
             if (!unlocked) {
-                completionText.textContent = "Completion: Complete Level 1 to Unlock";
+                completionText.textContent = `Completion: Complete Level ${levelId - 1} to Unlock`;
             } else if (completed) {
                 completionText.textContent = "Completion: Completed ✓";
             } else {
@@ -5146,7 +5614,9 @@ function openLevel(levelNumber, isRestart = false) {
             state.ui.levelFeedback.textContent =
                 levelNumber === 2
                     ? "Level 2 is locked! Complete Level 1 (The Clockmaker's Attic) first to unlock it."
-                    : "This level is locked or unavailable.";
+                    : levelNumber === 3
+                        ? "Level 3 is locked! Complete Level 2 (The Unsynchronized Clockwork) first to unlock it."
+                        : "This level is locked or unavailable.";
         }
         playTone(220, 0.08, "sawtooth", 0.03);
         return;
@@ -5610,8 +6080,8 @@ function beginWeightDragAtClient(clientX, clientY) {
     const hit = findHoveredMechanismAndNode(worldPos.x, worldPos.y);
 
     if (hit.mechId && (hit.nodeIndex !== -1 || hit.onWeight)) {
-        const mechId = state.activeLevel === 2 ? hit.mechId : "mechA";
-        if (state.activeLevel === 2 && state.activeMechanismId !== mechId) {
+        const mechId = isMultiMechanismLevel() ? hit.mechId : "mechA";
+        if (isMultiMechanismLevel() && state.activeMechanismId !== mechId) {
             state.activeMechanismId = mechId;
         }
         const mech = getMechanismState(mechId);
@@ -5655,10 +6125,9 @@ function moveWeightDragAtClient(clientX, clientY) {
 
     const worldPos = screenToWorld(clientX, clientY);
     if (state.metronome.isDragging) {
-        const mechId =
-            state.activeLevel === 2
-                ? state.metronome.draggingMechId || state.activeMechanismId
-                : "mechA";
+        const mechId = isMultiMechanismLevel()
+            ? state.metronome.draggingMechId || state.activeMechanismId
+            : "mechA";
         const mech = getMechanismState(mechId);
         const clampedRatio = projectPointerToRodRatio(worldPos.x, worldPos.y, mechId);
         mech.weightRatio = clampedRatio;
@@ -5709,10 +6178,9 @@ function finishWeightDrag() {
         return;
     }
 
-    const mechId =
-        state.activeLevel === 2
-            ? state.metronome.draggingMechId || state.activeMechanismId
-            : "mechA";
+    const mechId = isMultiMechanismLevel()
+        ? state.metronome.draggingMechId || state.activeMechanismId
+        : "mechA";
     const mech = getMechanismState(mechId);
 
     state.metronome.isDragging = false;
