@@ -613,6 +613,11 @@ kbd {
   color: var(--sage-on);
 }
 
+.hud-friction-badge.is-zero {
+  color: #7cc9f5;
+  text-shadow: 0 0 10px rgba(124, 201, 245, 0.35);
+}
+
 .hud-friction-badge.is-braking {
   color: #f0b85b;
 }

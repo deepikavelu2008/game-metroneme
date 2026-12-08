@@ -106,18 +106,17 @@
               >
                 <span class="level-number">LEVEL 1</span>
                 <span class="level-name">The Dusty Pendulum</span>
-                <span class="level-meta">72 BPM &bull; Ready</span>
+                <span class="level-meta">High Friction &bull; Ready</span>
               </button>
 
               <button
-                class="level-card is-locked"
+                class="level-card is-unlocked"
                 type="button"
                 data-level="2"
-                aria-disabled="true"
               >
                 <span class="level-number">LEVEL 2</span>
-                <span class="level-name">Twin Escapement</span>
-                <span class="level-meta">92 BPM &bull; Locked</span>
+                <span class="level-name">The Oiled Escapement</span>
+                <span class="level-meta">Zero Friction &bull; Ready</span>
               </button>
 
               <button
@@ -225,7 +224,7 @@
 
               <div class="hud-badge">
                 <span class="hud-label">FRICTION</span>
-                <strong id="hud-friction" class="hud-value hud-friction-badge">WOOD GRIP (HIGH)</strong>
+                <strong id="hud-friction" class="hud-value hud-friction-badge">HIGH FRICTION</strong>
               </div>
             </div>
 
@@ -277,6 +276,10 @@
                 <button id="btn-resume" class="menu-btn menu-btn-primary menu-btn-compact" type="button">
                   <span class="btn-ornament" aria-hidden="true">&#9654;</span>
                   <span class="btn-label">Resume</span>
+                </button>
+                <button id="btn-next-level" class="menu-btn menu-btn-primary menu-btn-compact" type="button" hidden>
+                  <span class="btn-ornament" aria-hidden="true">&rarr;</span>
+                  <span class="btn-label">Next Room (Zero Friction)</span>
                 </button>
                 <button id="btn-overlay-restart" class="menu-btn menu-btn-compact" type="button">
                   <span class="btn-ornament" aria-hidden="true">&#8635;</span>
