@@ -687,7 +687,12 @@ const state = {
         hudModalMessage: null,
         levelFeedback: null,
         levelCards: [],
-        levelActionButtons: []
+        levelActionButtons: [],
+        touchLeft: null,
+        touchRight: null,
+        touchJump: null,
+        touchMech: null,
+        touchWeight: null
     }
 };
 
@@ -1856,6 +1861,14 @@ function updateWeightNodeUI() {
         state.ui.btnMechSelect.hidden = state.activeLevel !== 2;
         state.ui.btnMechSelect.textContent = `Mech: ${mechDef.shortCode}`;
         state.ui.btnMechSelect.style.borderColor = mechDef.accent;
+    }
+    if (state.ui.touchMech) {
+        state.ui.touchMech.hidden = state.activeLevel !== 2;
+        state.ui.touchMech.textContent = `Mech ${mechDef.shortCode}`;
+        state.ui.touchMech.style.borderColor = mechDef.accent;
+    }
+    if (state.ui.touchWeight) {
+        state.ui.touchWeight.textContent = `Node ${node.tag}`;
     }
     if (state.ui.btnWeightNode) {
         state.ui.btnWeightNode.textContent = `Weight: ${node.label}`;
@@ -4578,19 +4591,19 @@ function triggerLevelSuccess() {
     const title = isLevel1
         ? "THE CLOCKMAKER'S ATTIC COMPLETE"
         : isLevel2
-          ? "THE UNSYNCHRONIZED CLOCKWORK COMPLETE"
+          ? "YOU HAVE MASTERED THE CUCKOO METRONOME!"
           : "Success!";
     const message = isLevel1
         ? "All 5 Level 1 objectives completed! You mastered pendulum timing, moving platforms, and friction control."
         : isLevel2
-          ? "You conquered the 3-node metronome, unsynchronized pendulums, mixed friction chambers, and cuckoo weights!"
+          ? "You conquered both rooms, independent multi-node mechanisms, mixed friction floors, and asynchronous cuckoo weights."
           : "You navigated the clockmaker's attic and reached the Exit Door.";
 
     showHudStatusBanner(
         isLevel1
             ? "LEVEL 1 VICTORY! All objectives completed."
             : isLevel2
-              ? "LEVEL 2 VICTORY! The Unsynchronized Clockwork mastered."
+              ? "YOU HAVE MASTERED THE CUCKOO METRONOME!"
               : "SUCCESS! You reached the attic exit door.",
         "success",
         0
@@ -5191,6 +5204,13 @@ function handleKeyDown(event) {
     }
 
     if (state.currentScreen === "level") {
+        if (
+            document.activeElement &&
+            document.activeElement.type === "range" &&
+            typeof document.activeElement.blur === "function"
+        ) {
+            document.activeElement.blur();
+        }
         if ((event.key === "p" || event.key === "P") && !event.repeat) {
             togglePause();
             return;
@@ -5320,6 +5340,11 @@ function bindUI() {
     state.ui.levelFeedback = document.getElementById("level-feedback");
     state.ui.levelCards = Array.from(document.querySelectorAll(".level-card"));
     state.ui.levelActionButtons = Array.from(document.querySelectorAll("[data-level-action]"));
+    state.ui.touchLeft = document.getElementById("touch-left");
+    state.ui.touchRight = document.getElementById("touch-right");
+    state.ui.touchJump = document.getElementById("touch-jump");
+    state.ui.touchMech = document.getElementById("touch-mech");
+    state.ui.touchWeight = document.getElementById("touch-weight");
 
     if (state.ui.btnStart) {
         state.ui.btnStart.addEventListener("click", () => {
@@ -5453,6 +5478,85 @@ function bindUI() {
         });
     }
 
+    const bindTouchHold = (btn, keyName) => {
+        if (!btn) {
+            return;
+        }
+        const press = (event) => {
+            if (event.cancelable) {
+                event.preventDefault();
+            }
+            unlockAudioFromGesture();
+            if (state.currentScreen === "level" && !state.isPaused && state.levelOutcome === null) {
+                state.keys[keyName] = true;
+                btn.classList.add("is-pressed");
+            }
+        };
+        const release = (event) => {
+            if (event && event.cancelable) {
+                event.preventDefault();
+            }
+            state.keys[keyName] = false;
+            btn.classList.remove("is-pressed");
+        };
+        btn.addEventListener("touchstart", press, { passive: false });
+        btn.addEventListener("touchend", release, { passive: false });
+        btn.addEventListener("touchcancel", release, { passive: false });
+        btn.addEventListener("mousedown", press);
+        btn.addEventListener("mouseup", release);
+        btn.addEventListener("mouseleave", release);
+    };
+
+    bindTouchHold(state.ui.touchLeft, "left");
+    bindTouchHold(state.ui.touchRight, "right");
+
+    if (state.ui.touchJump) {
+        const triggerTouchJump = (event) => {
+            if (event.cancelable) {
+                event.preventDefault();
+            }
+            unlockAudioFromGesture();
+            if (
+                state.currentScreen === "level" &&
+                !state.isPaused &&
+                state.levelOutcome === null &&
+                !state.keys.jumpHeld
+            ) {
+                state.keys.jumpQueued = true;
+                state.keys.jumpHeld = true;
+                state.ui.touchJump.classList.add("is-pressed");
+            }
+        };
+        const releaseTouchJump = (event) => {
+            if (event && event.cancelable) {
+                event.preventDefault();
+            }
+            state.keys.jumpHeld = false;
+            state.keys.jumpQueued = false;
+            state.ui.touchJump.classList.remove("is-pressed");
+        };
+        state.ui.touchJump.addEventListener("touchstart", triggerTouchJump, { passive: false });
+        state.ui.touchJump.addEventListener("touchend", releaseTouchJump, { passive: false });
+        state.ui.touchJump.addEventListener("touchcancel", releaseTouchJump, { passive: false });
+        state.ui.touchJump.addEventListener("mousedown", triggerTouchJump);
+        state.ui.touchJump.addEventListener("mouseup", releaseTouchJump);
+        state.ui.touchJump.addEventListener("mouseleave", releaseTouchJump);
+    }
+
+    if (state.ui.touchMech) {
+        state.ui.touchMech.addEventListener("click", () => {
+            playMenuClickSound();
+            cycleMechanism();
+        });
+    }
+
+    if (state.ui.touchWeight) {
+        state.ui.touchWeight.addEventListener("click", () => {
+            playMenuClickSound();
+            toggleWeightNode();
+        });
+    }
+
     renderLevelSelectionUI();
     updateSoundUI();
     showScreen("menu");
@@ -5497,17 +5601,12 @@ function handleVisibilityChange() {
     }
 }
 
-function handleCanvasPointerDown(event) {
-    if (
-        event.button !== 0 ||
-        state.currentScreen !== "level" ||
-        state.isPaused ||
-        state.levelOutcome !== null
-    ) {
-        return;
+function beginWeightDragAtClient(clientX, clientY) {
+    if (state.currentScreen !== "level" || state.isPaused || state.levelOutcome !== null) {
+        return false;
     }
 
-    const worldPos = screenToWorld(event.clientX, event.clientY);
+    const worldPos = screenToWorld(clientX, clientY);
     const hit = findHoveredMechanismAndNode(worldPos.x, worldPos.y);
 
     if (hit.mechId && (hit.nodeIndex !== -1 || hit.onWeight)) {
@@ -5527,20 +5626,34 @@ function handleCanvasPointerDown(event) {
         }
         syncActiveMetronomeMirrors();
         updateWeightNodeUI();
-        state.canvas.classList.add("is-grabbing");
+        if (state.canvas) {
+            state.canvas.classList.add("is-grabbing");
+        }
+        return true;
     }
+
+    return false;
 }
 
-function handleCanvasPointerMove(event) {
+function handleCanvasPointerDown(event) {
+    if (event.button !== 0) {
+        return;
+    }
+    beginWeightDragAtClient(event.clientX, event.clientY);
+}
+
+function moveWeightDragAtClient(clientX, clientY) {
     if (state.currentScreen !== "level" || state.isPaused || state.levelOutcome !== null) {
         state.metronome.hoveredMechId = null;
         state.metronome.hoveredNodeIndex = -1;
         state.metronome.hoveredWeight = false;
-        state.canvas.classList.remove("is-pointer", "is-grabbing");
+        if (state.canvas) {
+            state.canvas.classList.remove("is-pointer", "is-grabbing");
+        }
         return;
     }
 
-    const worldPos = screenToWorld(event.clientX, event.clientY);
+    const worldPos = screenToWorld(clientX, clientY);
     if (state.metronome.isDragging) {
         const mechId =
             state.activeLevel === 2
@@ -5559,7 +5672,36 @@ function handleCanvasPointerMove(event) {
     state.metronome.hoveredMechId = hit.mechId;
     state.metronome.hoveredNodeIndex = hit.nodeIndex;
     state.metronome.hoveredWeight = hit.onWeight;
-    state.canvas.classList.toggle("is-pointer", hit.mechId !== null);
+    if (state.canvas) {
+        state.canvas.classList.toggle("is-pointer", hit.mechId !== null);
+    }
+}
+
+function handleCanvasPointerMove(event) {
+    moveWeightDragAtClient(event.clientX, event.clientY);
+}
+
+function handleCanvasTouchStart(event) {
+    document.body.classList.add("has-touch");
+    unlockAudioFromGesture();
+    if (!event.touches || event.touches.length === 0) {
+        return;
+    }
+    const touch = event.touches[0];
+    if (beginWeightDragAtClient(touch.clientX, touch.clientY) && event.cancelable) {
+        event.preventDefault();
+    }
+}
+
+function handleCanvasTouchMove(event) {
+    if (!state.metronome.isDragging || !event.touches || event.touches.length === 0) {
+        return;
+    }
+    if (event.cancelable) {
+        event.preventDefault();
+    }
+    const touch = event.touches[0];
+    moveWeightDragAtClient(touch.clientX, touch.clientY);
 }
 
 function finishWeightDrag() {
@@ -5606,10 +5748,17 @@ function init() {
     bindUI();
 
     window.addEventListener("pointerdown", unlockAudioFromGesture, { passive: true });
-    window.addEventListener("touchstart", unlockAudioFromGesture, { passive: true });
+    window.addEventListener("touchstart", () => {
+        document.body.classList.add("has-touch");
+        unlockAudioFromGesture();
+    }, { passive: true });
     window.addEventListener("keydown", unlockAudioFromGesture, { passive: true });
     canvas.addEventListener("mousedown", handleCanvasPointerDown);
     canvas.addEventListener("mousemove", handleCanvasPointerMove);
+    canvas.addEventListener("touchstart", handleCanvasTouchStart, { passive: false });
+    canvas.addEventListener("touchmove", handleCanvasTouchMove, { passive: false });
+    window.addEventListener("touchend", finishWeightDrag);
+    window.addEventListener("touchcancel", finishWeightDrag);
     window.addEventListener("mouseup", finishWeightDrag);
     window.addEventListener("resize", resizeCanvas);
     window.addEventListener("keydown", handleKeyDown);

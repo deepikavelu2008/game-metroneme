@@ -197,16 +197,16 @@
 
             <ul class="instructions-list">
               <li>
-                <strong>Follow the Pendulum:</strong> Watch the swinging brass pendulum and listen to the steady metronome tick.
+                <strong>Slide Pendulum Weights:</strong> Drag pendulum weights directly or press <kbd>1</kbd>-<kbd>3</kbd> / <kbd>&uarr;</kbd><kbd>&darr;</kbd> (<kbd>Q</kbd> in Level 2) to change tempos and sync moving platforms.
               </li>
               <li>
-                <strong>Strike on the Beat:</strong> Press <kbd>Space</kbd> or click when the pendulum aligns with the center chime marker.
+                <strong>High &amp; Zero Friction:</strong> Brown planks brake quickly; icy blue surfaces preserve your horizontal momentum.
               </li>
               <li>
-                <strong>Catch the Cuckoo Cue:</strong> When the clock doors open, match the cuckoo rhythm to wind the mainspring.
+                <strong>Wait Out Cuckoo Weights:</strong> Watch chalet warning doors in Level 2 and pause beneath safe openings before crossing.
               </li>
               <li>
-                <strong>Controls:</strong> <kbd>A</kbd> / <kbd>D</kbd> or <kbd>&larr;</kbd> / <kbd>&rarr;</kbd> to move &bull; <kbd>Space</kbd> to jump &bull; <kbd>M</kbd> to toggle sound &bull; <kbd>Esc</kbd> for menu.
+                <strong>Desktop &amp; Mobile Controls:</strong> <kbd>A</kbd>/<kbd>D</kbd> or <kbd>&larr;</kbd>/<kbd>&rarr;</kbd> Move &bull; <kbd>Space</kbd> Jump &bull; Touch buttons &amp; drag on mobile &bull; <kbd>P</kbd> Pause &bull; <kbd>R</kbd> Restart &bull; <kbd>M</kbd> Mute.
               </li>
             </ul>
 
@@ -365,6 +365,56 @@
                   <span class="btn-label">Main Menu</span>
                 </button>
               </div>
+            </div>
+          </div>
+
+          <!-- Mobile / Touch On-Screen Controls -->
+          <div class="mobile-controls-overlay" aria-label="Touch Controls">
+            <div class="touch-cluster touch-cluster-left">
+              <button
+                id="touch-left"
+                class="touch-btn"
+                type="button"
+                aria-label="Move Left"
+              >
+                &larr;
+              </button>
+              <button
+                id="touch-right"
+                class="touch-btn"
+                type="button"
+                aria-label="Move Right"
+              >
+                &rarr;
+              </button>
+            </div>
+
+            <div class="touch-cluster touch-cluster-right">
+              <button
+                id="touch-mech"
+                class="touch-btn touch-btn-utility"
+                type="button"
+                aria-label="Switch Mechanism"
+                hidden
+              >
+                Mech
+              </button>
+              <button
+                id="touch-weight"
+                class="touch-btn touch-btn-utility"
+                type="button"
+                aria-label="Cycle Weight Node"
+              >
+                Node
+              </button>
+              <button
+                id="touch-jump"
+                class="touch-btn touch-btn-jump"
+                type="button"
+                aria-label="Jump"
+              >
+                Jump
+              </button>
             </div>
           </div>
 
