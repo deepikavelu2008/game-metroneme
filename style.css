@@ -791,6 +791,79 @@ kbd {
   font-style: italic;
 }
 
+/* Level 1 Objectives Tracker Panel */
+.hud-objectives-panel {
+  pointer-events: auto;
+  position: absolute;
+  top: 66px;
+  right: clamp(8px, 1.4vw, 14px);
+  width: min(268px, calc(100% - 24px));
+  padding: 9px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(182, 137, 66, 0.4);
+  background: rgba(14, 10, 8, 0.8);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.52);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+}
+
+.hud-objectives-panel[hidden] {
+  display: none;
+}
+
+.objectives-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 6px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid rgba(182, 137, 66, 0.22);
+}
+
+.objectives-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.obj-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.75rem;
+  color: var(--ivory-muted);
+  transition: color 200ms ease, transform 200ms ease;
+}
+
+.obj-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  font-size: 0.82rem;
+  color: var(--brass-mid);
+  flex-shrink: 0;
+}
+
+.obj-item.is-done {
+  color: #cde8ca;
+}
+
+.obj-item.is-done .obj-check {
+  color: var(--sage-on);
+  font-weight: 700;
+}
+
+@media (max-width: 900px) {
+  .hud-objectives-panel {
+    position: static;
+    align-self: flex-end;
+    margin-top: 6px;
+    width: min(290px, 100%);
+  }
+}
+
 @media (max-width: 900px) {
   .level-hud-bar {
     flex-direction: column;

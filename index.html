@@ -254,6 +254,40 @@
             aria-live="polite"
           ></div>
 
+          <!-- Level 1 Objectives Tracker -->
+          <aside
+            id="hud-objectives-panel"
+            class="hud-objectives-panel"
+            aria-label="Level 1 Objectives"
+          >
+            <div class="objectives-header">
+              <span class="hud-label">OBJECTIVES</span>
+              <strong id="hud-objectives-progress" class="hud-value">0 / 5</strong>
+            </div>
+            <ul class="objectives-list">
+              <li id="obj-pendulum" class="obj-item">
+                <span class="obj-check" aria-hidden="true">&#9675;</span>
+                <span>Learn pendulum operation</span>
+              </li>
+              <li id="obj-nodes" class="obj-item">
+                <span class="obj-check" aria-hidden="true">&#9675;</span>
+                <span>Move weight between two nodes</span>
+              </li>
+              <li id="obj-platforms" class="obj-item">
+                <span class="obj-check" aria-hidden="true">&#9675;</span>
+                <span>Ride synchronized moving platform</span>
+              </li>
+              <li id="obj-friction" class="obj-item">
+                <span class="obj-check" aria-hidden="true">&#9675;</span>
+                <span>Cross High &amp; Zero friction sections</span>
+              </li>
+              <li id="obj-exit" class="obj-item">
+                <span class="obj-check" aria-hidden="true">&#9675;</span>
+                <span>Reach the Exit Door</span>
+              </li>
+            </ul>
+          </aside>
+
           <!-- Pause & Outcome Overlay -->
           <div
             id="hud-overlay-modal"
@@ -279,7 +313,7 @@
                 </button>
                 <button id="btn-next-level" class="menu-btn menu-btn-primary menu-btn-compact" type="button" hidden>
                   <span class="btn-ornament" aria-hidden="true">&rarr;</span>
-                  <span class="btn-label">Next Room (Zero Friction)</span>
+                  <span class="btn-label">Continue to Level 2</span>
                 </button>
                 <button id="btn-overlay-restart" class="menu-btn menu-btn-compact" type="button">
                   <span class="btn-ornament" aria-hidden="true">&#8635;</span>
