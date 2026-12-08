@@ -97,11 +97,11 @@ body {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
-  transform: translateY(14px) scale(0.985);
+  transform: translateY(14px) scale(0.98);
   transition:
     opacity 360ms var(--transition-ease),
-    transform 400ms var(--transition-ease),
-    visibility 0s linear 400ms;
+    transform 420ms var(--transition-ease),
+    visibility 0s linear 420ms;
 }
 
 .ui-screen.is-active {
@@ -111,8 +111,23 @@ body {
   transform: translateY(0) scale(1);
   transition:
     opacity 380ms var(--transition-ease),
-    transform 420ms var(--transition-ease),
+    transform 440ms var(--transition-ease),
     visibility 0s linear 0s;
+}
+
+.ui-screen .menu-card,
+.ui-screen .panel-card {
+  opacity: 0;
+  transform: translateY(16px) scale(0.975);
+  transition:
+    opacity 380ms var(--transition-ease),
+    transform 440ms var(--transition-ease);
+}
+
+.ui-screen.is-active .menu-card,
+.ui-screen.is-active .panel-card {
+  opacity: 1;
+  transform: translateY(0) scale(1);
 }
 
 /* -------------------------------------------------------------------------- */
@@ -618,6 +633,45 @@ kbd {
   align-items: stretch;
   padding: clamp(8px, 1.4vw, 14px);
   pointer-events: none;
+}
+
+.ui-screen-hud .level-hud-bar {
+  transform: translateY(-14px);
+  opacity: 0;
+  transition:
+    transform 400ms var(--transition-ease),
+    opacity 360ms var(--transition-ease);
+}
+
+.ui-screen-hud.is-active .level-hud-bar {
+  transform: translateY(0);
+  opacity: 1;
+}
+
+.ui-screen-hud .hud-objectives-panel {
+  transform: translateX(-14px);
+  opacity: 0;
+  transition:
+    transform 420ms var(--transition-ease) 60ms,
+    opacity 380ms var(--transition-ease) 60ms;
+}
+
+.ui-screen-hud.is-active .hud-objectives-panel {
+  transform: translateX(0);
+  opacity: 1;
+}
+
+.ui-screen-hud .hud-instructions-bar {
+  transform: translateY(14px);
+  opacity: 0;
+  transition:
+    transform 420ms var(--transition-ease) 80ms,
+    opacity 380ms var(--transition-ease) 80ms;
+}
+
+.ui-screen-hud.is-active .hud-instructions-bar {
+  transform: translateY(0);
+  opacity: 1;
 }
 
 .level-hud-bar {

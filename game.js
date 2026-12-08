@@ -579,6 +579,7 @@ const state = {
     cuckooLastPhases: {},
     clockGearRotation: 0,
     clockCenterXRatio: 0.5,
+    screenTransitionAlpha: 0,
     metronome: {
         activeNodeIndex: 1,
         weightRatio: 0.74,
@@ -637,6 +638,7 @@ const state = {
         surfaceFriction: "high",
         animState: "idle",
         walkCycle: 0,
+        stepDustTimer: 0,
         landTimer: 0,
         squashX: 1,
         squashY: 1
@@ -1261,10 +1263,24 @@ function drawGear(ctx, gear) {
     ctx.fill("evenodd");
     ctx.stroke();
 
-    // Subtle spoke ring
+    // Subtle spoke ring & rotating cross spokes
     ctx.beginPath();
     ctx.arc(0, 0, rootRadius * 0.68, 0, Math.PI * 2);
     ctx.stroke();
+
+    const spokeCount = teeth >= 14 ? 4 : 3;
+    for (let s = 0; s < spokeCount; s += 1) {
+        const sa = (s / spokeCount) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(sa) * innerRadius, Math.sin(sa) * innerRadius);
+        ctx.lineTo(Math.cos(sa) * rootRadius * 0.68, Math.sin(sa) * rootRadius * 0.68);
+        ctx.stroke();
+    }
+
+    ctx.fillStyle = CONFIG.palette.gearStroke;
+    ctx.beginPath();
+    ctx.arc(0, 0, Math.max(2.2, innerRadius * 0.25), 0, Math.PI * 2);
+    ctx.fill();
 
     ctx.restore();
 }
@@ -2101,8 +2117,8 @@ function resetLevelEntities() {
         levelCfg.id === 1
             ? LEVEL_ATTIC_LAYOUT.level1Solids
             : levelCfg.id === 2
-              ? LEVEL_ATTIC_LAYOUT.level2Solids
-              : LEVEL_ATTIC_LAYOUT.solids;
+                ? LEVEL_ATTIC_LAYOUT.level2Solids
+                : LEVEL_ATTIC_LAYOUT.solids;
 
     state.levelSolids = sourceSolids.map((solid) => ({
         ...solid,
@@ -2172,6 +2188,7 @@ function resetLevelEntities() {
     state.level1Objectives.lastSignature = "";
     state.player.animState = "idle";
     state.player.walkCycle = 0;
+    state.player.stepDustTimer = 0;
     state.player.landTimer = 0;
     state.player.squashX = 1;
     state.player.squashY = 1;
@@ -2448,7 +2465,7 @@ function updatePlayer(dt) {
     // Horizontal acceleration and deceleration using active surface friction
     const activeProfile =
         CONFIG.frictionProfiles[
-            player.onGround ? player.surfaceFriction || state.frictionMode : state.frictionMode
+        player.onGround ? player.surfaceFriction || state.frictionMode : state.frictionMode
         ] || CONFIG.frictionProfiles.high;
 
     if (moveDir !== 0) {
@@ -2537,9 +2554,22 @@ function updatePlayer(dt) {
 
     if (player.animState === "walk") {
         const speedRatio = clamp(Math.abs(player.vx) / player.maxSpeed, 0.25, 1);
-        player.walkCycle += dt * (7 + speedRatio * 7);
+        player.walkCycle += dt * (7 + speedRatio * 7.5);
+        player.stepDustTimer += dt * speedRatio;
+        if (player.stepDustTimer >= 0.24) {
+            player.stepDustTimer = 0;
+            const puffRgb =
+                player.surfaceFriction === "zero" ? "148, 218, 248" : "229, 198, 146";
+            spawnLandingPuffs(
+                player.x + player.w * 0.5 - player.facing * 8,
+                player.y + player.h,
+                2,
+                puffRgb
+            );
+        }
     } else {
         player.walkCycle = 0;
+        player.stepDustTimer = 0;
     }
 
     // Smooth squash-and-stretch recovery
@@ -2789,17 +2819,26 @@ function drawLevelAntiqueClocks(ctx, clocks, elapsedTime) {
                 ctx.stroke();
             }
 
-            // Dark hands on ivory dial
-            const sec = new Date().getSeconds() + elapsedTime * 0.01;
-            const a1 = (sec / 60) * Math.PI * 2 - Math.PI * 0.5;
+            // Smooth continuously sweeping hands on ivory dial
+            const now = new Date();
+            const sec = now.getSeconds() + now.getMilliseconds() / 1000;
+            const min = now.getMinutes() + sec / 60;
+            const aSec = (sec / 60) * Math.PI * 2 - Math.PI * 0.5;
+            const aMin = (min / 60) * Math.PI * 2 - Math.PI * 0.5;
             ctx.strokeStyle = "#1b140f";
             ctx.lineWidth = 2;
             ctx.beginPath();
             ctx.moveTo(dialX, dialY);
-            ctx.lineTo(dialX + Math.cos(a1) * 16, dialY + Math.sin(a1) * 16);
+            ctx.lineTo(dialX + Math.cos(aSec) * 16, dialY + Math.sin(aSec) * 16);
             ctx.moveTo(dialX, dialY);
-            ctx.lineTo(dialX + Math.cos(a1 * 0.2) * 11, dialY + Math.sin(a1 * 0.2) * 11);
+            ctx.lineTo(dialX + Math.cos(aMin) * 11, dialY + Math.sin(aMin) * 11);
             ctx.stroke();
+
+            // Subtle sweeping brass second center pin
+            ctx.fillStyle = CONFIG.palette.brassMid;
+            ctx.beginPath();
+            ctx.arc(dialX, dialY, 2.2, 0, Math.PI * 2);
+            ctx.fill();
 
             // Glass pendulum chamber
             const winX = x + 13;
@@ -2842,22 +2881,25 @@ function drawLevelAntiqueClocks(ctx, clocks, elapsedTime) {
             ctx.fill();
             ctx.stroke();
 
-            // Hanging brass pine-cone weights
+            // Hanging swinging brass pine-cone weights
             const leftChainX = x - r * 0.55;
             const rightChainX = x + r * 0.55;
+            const swayL = Math.sin(elapsedTime * 1.9) * 3.2;
+            const swayR = Math.sin(elapsedTime * 1.9 + 1.1) * 3.2;
+            const bobYOffset = Math.sin(elapsedTime * 1.15) * 4;
             ctx.strokeStyle = "rgba(182, 137, 66, 0.55)";
             ctx.lineWidth = 1.5;
             ctx.beginPath();
             ctx.moveTo(leftChainX, y + r * 1.25);
-            ctx.lineTo(leftChainX, y + r * 2.1);
+            ctx.lineTo(leftChainX + swayL, y + r * 2.1 + bobYOffset);
             ctx.moveTo(rightChainX, y + r * 1.25);
-            ctx.lineTo(rightChainX, y + r * 1.9);
+            ctx.lineTo(rightChainX + swayR, y + r * 1.9 - bobYOffset);
             ctx.stroke();
 
             ctx.fillStyle = CONFIG.palette.brassMid;
             ctx.beginPath();
-            ctx.ellipse(leftChainX, y + r * 2.18, 5, 11, 0, 0, Math.PI * 2);
-            ctx.ellipse(rightChainX, y + r * 1.98, 5, 11, 0, 0, Math.PI * 2);
+            ctx.ellipse(leftChainX + swayL, y + r * 2.18 + bobYOffset, 5, 11, 0, 0, Math.PI * 2);
+            ctx.ellipse(rightChainX + swayR, y + r * 1.98 - bobYOffset, 5, 11, 0, 0, Math.PI * 2);
             ctx.fill();
 
             // Dial
@@ -2905,6 +2947,9 @@ function drawLevelPendulums(ctx, pendulums) {
         const accentColor = p.isMetronome ? mechDef.accent : CONFIG.palette.brassLight;
 
         const angle = getPendulumAngle(p);
+        const basePhase = getPendulumPhase(p);
+        const angularVel = Math.cos(basePhase * (p.speedScale || 1) + p.phaseOffset);
+        const onBeatPulse = !state.isPaused && Math.abs(Math.sin(basePhase)) < 0.24;
         const bobX = p.pivotX + Math.sin(angle) * p.length;
         const bobY = p.pivotY + Math.cos(angle) * p.length;
 
@@ -2924,19 +2969,46 @@ function drawLevelPendulums(ctx, pendulums) {
             ctx.fill();
         }
 
-        // Escapement pivot wheel
+        // Animated escapement pivot wheel that rotates subtly with pendulum swing
+        ctx.save();
+        ctx.translate(p.pivotX, p.pivotY + 6);
+        ctx.rotate(angle * 3.2);
         ctx.fillStyle = "#4b361f";
-        ctx.strokeStyle = accentColor;
-        ctx.lineWidth = isSelectedMech ? 2.4 : 1.8;
+        ctx.strokeStyle = onBeatPulse ? "#fff1c7" : accentColor;
+        ctx.lineWidth = isSelectedMech || onBeatPulse ? 2.4 : 1.8;
         ctx.beginPath();
-        ctx.arc(p.pivotX, p.pivotY + 6, 11, 0, Math.PI * 2);
+        ctx.arc(0, 0, 11, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
 
+        ctx.strokeStyle = "rgba(255, 228, 168, 0.65)";
+        ctx.lineWidth = 1.2;
+        for (let rIdx = 0; rIdx < 4; rIdx += 1) {
+            const ra = (rIdx / 4) * Math.PI * 2;
+            ctx.beginPath();
+            ctx.moveTo(Math.cos(ra) * 4, Math.sin(ra) * 4);
+            ctx.lineTo(Math.cos(ra) * 10, Math.sin(ra) * 10);
+            ctx.stroke();
+        }
+
         ctx.fillStyle = accentColor;
         ctx.beginPath();
-        ctx.arc(p.pivotX, p.pivotY + 6, 3.5, 0, Math.PI * 2);
+        ctx.arc(0, 0, 3.5, 0, Math.PI * 2);
         ctx.fill();
+        ctx.restore();
+
+        // Lightweight motion-blur arc trail when swinging past center
+        if (Math.abs(angularVel) > 0.35) {
+            const trailAngle = angle - angularVel * 0.045;
+            const trailX = p.pivotX + Math.sin(trailAngle) * p.length;
+            const trailY = p.pivotY + Math.cos(trailAngle) * p.length;
+            ctx.fillStyle = p.isMetronome ? mechDef.accentGlow : "rgba(229, 190, 115, 0.14)";
+            ctx.globalAlpha = 0.24 * Math.abs(angularVel);
+            ctx.beginPath();
+            ctx.arc(trailX, trailY, p.bobRadius * 0.9, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.globalAlpha = 1;
+        }
 
         // Level 2 mechanism nameplate at pivot ("MECH A · 116", active halo)
         if (state.activeLevel === 2 && p.isMetronome) {
@@ -2966,8 +3038,8 @@ function drawLevelPendulums(ctx, pendulums) {
         ctx.strokeStyle = isSelectedMech
             ? mechDef.accentGlow
             : p.isMetronome
-              ? "rgba(229, 190, 115, 0.22)"
-              : "rgba(229, 190, 115, 0.1)";
+                ? "rgba(229, 190, 115, 0.22)"
+                : "rgba(229, 190, 115, 0.1)";
         ctx.lineWidth = isSelectedMech ? 1.4 : 1;
         ctx.setLineDash([4, 6]);
         ctx.beginPath();
@@ -3049,8 +3121,8 @@ function drawLevelPendulums(ctx, pendulums) {
                 ctx.strokeStyle = isHovered
                     ? "#fff6d6"
                     : isActive
-                      ? accentColor
-                      : "rgba(229, 190, 115, 0.52)";
+                        ? accentColor
+                        : "rgba(229, 190, 115, 0.52)";
                 ctx.lineWidth = isHovered || isActive ? 2.2 : 1.4;
                 ctx.beginPath();
                 ctx.arc(nodePos.x, nodePos.y, isHovered ? 12 : 9.5, 0, Math.PI * 2);
@@ -3187,17 +3259,17 @@ function drawCuckooObstacles(ctx, obstacles) {
         const obsState = isActiveLevel
             ? getCuckooObstacleState(obs, state.cuckooClockTime)
             : {
-                  phase: "inactive",
-                  cycleProgress: 0,
-                  progress: 0,
-                  isBlocking: false,
-                  rect: {
-                      x: obs.anchorX - obs.weightW * 0.5,
-                      y: obs.raisedY,
-                      w: obs.weightW,
-                      h: obs.weightH
-                  }
-              };
+                phase: "inactive",
+                cycleProgress: 0,
+                progress: 0,
+                isBlocking: false,
+                rect: {
+                    x: obs.anchorX - obs.weightW * 0.5,
+                    y: obs.raisedY,
+                    w: obs.weightW,
+                    h: obs.weightH
+                }
+            };
         const box = obsState.rect;
         const isWarning = isActiveLevel && obsState.phase === "warning";
         const isBlocking =
@@ -3235,14 +3307,16 @@ function drawCuckooObstacles(ctx, obstacles) {
             ctx.fillRect(box.x - 4, obs.floorY - 4, box.w + 8, 4);
         }
 
-        // Brass chain connecting cuckoo housing to moving weight
+        // Brass chain connecting cuckoo housing to moving weight (animated link scroll)
         ctx.strokeStyle = "rgba(216, 178, 108, 0.78)";
         ctx.lineWidth = 2.4;
-        ctx.setLineDash([3, 3]);
+        ctx.setLineDash([4, 3]);
+        ctx.lineDashOffset = -box.y * 0.6;
         ctx.beginPath();
         ctx.moveTo(obs.anchorX, obs.anchorY + obs.housingH);
         ctx.lineTo(obs.anchorX, box.y + 4);
         ctx.stroke();
+        ctx.lineDashOffset = 0;
         ctx.setLineDash([]);
 
         // Carved cuckoo clock obstacle housing
@@ -3252,10 +3326,10 @@ function drawCuckooObstacles(ctx, obstacles) {
         ctx.strokeStyle = !isActiveLevel
             ? "rgba(182, 137, 66, 0.35)"
             : isWarning
-              ? "#ffaa5c"
-              : obsState.phase === "safe"
-                ? "#8dc48a"
-                : CONFIG.palette.brassLight;
+                ? "#ffaa5c"
+                : obsState.phase === "safe"
+                    ? "#8dc48a"
+                    : CONFIG.palette.brassLight;
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.moveTo(obs.anchorX, hy - 12);
@@ -3271,10 +3345,10 @@ function drawCuckooObstacles(ctx, obstacles) {
         ctx.fillStyle = !isActiveLevel
             ? "rgba(180, 165, 140, 0.45)"
             : isWarning
-              ? "#ff9e52"
-              : isBlocking
-                ? "#cf766b"
-                : "#8dc48a";
+                ? "#ff9e52"
+                : isBlocking
+                    ? "#cf766b"
+                    : "#8dc48a";
         ctx.beginPath();
         ctx.arc(obs.anchorX, hy + 8, 4, 0, Math.PI * 2);
         ctx.fill();
@@ -3285,17 +3359,17 @@ function drawCuckooObstacles(ctx, obstacles) {
         ctx.fillStyle = !isActiveLevel
             ? "rgba(220, 205, 180, 0.52)"
             : isWarning
-              ? "#ffba75"
-              : isBlocking
-                ? "#eba096"
-                : "#a9dba6";
+                ? "#ffba75"
+                : isBlocking
+                    ? "#eba096"
+                    : "#a9dba6";
         const statusTag = !isActiveLevel
             ? "INACTIVE"
             : isWarning
-              ? "WARN"
-              : isBlocking
-                ? "WAIT"
-                : "OPEN";
+                ? "WARN"
+                : isBlocking
+                    ? "WAIT"
+                    : "OPEN";
         ctx.fillText(statusTag, obs.anchorX, hy - 14);
 
         const barW = obs.housingW - 14;
@@ -3309,19 +3383,37 @@ function drawCuckooObstacles(ctx, obstacles) {
             4
         );
 
-        // Peeking cuckoo bird during warning phase
+        // Animated wooden cuckoo chalet doors & peeking/flapping cuckoo bird
+        const doorSlide = isWarning ? 6 : 0;
+        ctx.fillStyle = "#3e2716";
+        ctx.strokeStyle = "rgba(229, 190, 115, 0.5)";
+        ctx.lineWidth = 1.1;
+        ctx.fillRect(obs.anchorX - 9 - doorSlide, hy + 13, 8, 13);
+        ctx.strokeRect(obs.anchorX - 9 - doorSlide, hy + 13, 8, 13);
+        ctx.fillRect(obs.anchorX + 1 + doorSlide, hy + 13, 8, 13);
+        ctx.strokeRect(obs.anchorX + 1 + doorSlide, hy + 13, 8, 13);
+
         if (isWarning) {
-            const peekOffset = Math.sin(state.elapsedTime * 16) * 2;
+            const peekOffset = Math.sin(state.elapsedTime * 18) * 2.2;
+            const wingFlap = Math.sin(state.elapsedTime * 28) * 3.5;
             ctx.fillStyle = "#e6b868";
             ctx.beginPath();
             ctx.arc(obs.anchorX, hy + 20 + peekOffset, 6, 0, Math.PI * 2);
             ctx.fill();
 
+            // Animated wing flap
+            ctx.fillStyle = "#c99242";
+            ctx.beginPath();
+            ctx.ellipse(obs.anchorX - 3, hy + 19 + peekOffset + wingFlap * 0.4, 4, 2.5, -0.3, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Opening beak
+            const beakOpen = Math.abs(Math.sin(state.elapsedTime * 14)) * 2.5;
             ctx.fillStyle = "#ff8547";
             ctx.beginPath();
             ctx.moveTo(obs.anchorX + 5, hy + 19 + peekOffset);
-            ctx.lineTo(obs.anchorX + 12, hy + 21 + peekOffset);
-            ctx.lineTo(obs.anchorX + 5, hy + 23 + peekOffset);
+            ctx.lineTo(obs.anchorX + 13, hy + 20 - beakOpen + peekOffset);
+            ctx.lineTo(obs.anchorX + 5, hy + 22 + beakOpen + peekOffset);
             ctx.closePath();
             ctx.fill();
         }
@@ -3463,23 +3555,45 @@ function drawMovingPlatformTracks(ctx, solids) {
             state.activeLevel === 2 && solid.mechanismId
                 ? getMechanismDef(solid.mechanismId)
                 : null;
+        const drivePhase =
+            state.activeLevel === 2 && solid.mechanismId
+                ? getMechanismState(solid.mechanismId).phase
+                : state.pendulumPhase;
         ctx.strokeStyle = mechDef ? mechDef.accentGlow : "rgba(229, 190, 115, 0.28)";
         ctx.lineWidth = 3;
         ctx.setLineDash([6, 6]);
+        ctx.lineDashOffset = -drivePhase * 12;
         ctx.beginPath();
         ctx.moveTo(startX, startY);
         ctx.lineTo(endX, endY);
         ctx.stroke();
+        ctx.lineDashOffset = 0;
         ctx.setLineDash([]);
 
-        ctx.fillStyle = mechDef ? mechDef.accent : CONFIG.palette.brassMid;
+        // Rotating track endpoint pulley sprockets
+        const pulleyColor = mechDef ? mechDef.accent : CONFIG.palette.brassMid;
         for (const [ex, ey] of [
             [startX, startY],
             [endX, endY]
         ]) {
+            ctx.save();
+            ctx.translate(ex, ey);
+            ctx.rotate(drivePhase * 1.4);
+            ctx.fillStyle = "#2b1d13";
+            ctx.strokeStyle = pulleyColor;
+            ctx.lineWidth = 1.6;
             ctx.beginPath();
-            ctx.arc(ex, ey, 4.5, 0, Math.PI * 2);
+            ctx.arc(0, 0, 6.5, 0, Math.PI * 2);
             ctx.fill();
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(-5, 0);
+            ctx.lineTo(5, 0);
+            ctx.moveTo(0, -5);
+            ctx.lineTo(0, 5);
+            ctx.stroke();
+            ctx.restore();
         }
     }
 
@@ -3533,8 +3647,8 @@ function drawWoodenPlatforms(ctx, solids) {
         ctx.strokeStyle = isZeroFriction
             ? "rgba(156, 219, 250, 0.72)"
             : solid.isMoving
-              ? "#ffe39f"
-              : "rgba(229, 190, 115, 0.52)";
+                ? "#ffe39f"
+                : "rgba(229, 190, 115, 0.52)";
         ctx.lineWidth = solid.isMoving ? 1.8 : 1.5;
         drawRoundedRectPath(ctx, x + 0.5, y + 0.5, w - 1, h - 1, 4);
         ctx.stroke();
@@ -3559,10 +3673,23 @@ function drawWoodenPlatforms(ctx, solids) {
                 ctx.textBaseline = "middle";
                 ctx.fillText(`SYNC ${mechDef.shortCode}`, x + w * 0.5, y + h * 0.5 + 0.5);
             } else {
+                const cogRot = state.pendulumPhase * 2.2;
+                ctx.save();
+                ctx.translate(x + w * 0.5, y + h * 0.5);
+                ctx.rotate(cogRot);
                 ctx.fillStyle = CONFIG.palette.brassLight;
                 ctx.beginPath();
-                ctx.arc(x + w * 0.5, y + h * 0.5, 4, 0, Math.PI * 2);
+                ctx.arc(0, 0, 4.5, 0, Math.PI * 2);
                 ctx.fill();
+                ctx.strokeStyle = "#2a1b10";
+                ctx.lineWidth = 1.4;
+                ctx.beginPath();
+                ctx.moveTo(-4, 0);
+                ctx.lineTo(4, 0);
+                ctx.moveTo(0, -4);
+                ctx.lineTo(0, 4);
+                ctx.stroke();
+                ctx.restore();
             }
         }
 
@@ -3655,8 +3782,8 @@ function drawExitDoor(ctx, door, elapsedTime) {
         state.activeLevel === 1
             ? areLevel1PreExitObjectivesComplete()
             : state.activeLevel === 2
-              ? getRepositionedMechanismCount() >= 2
-              : true;
+                ? getRepositionedMechanismCount() >= 2
+                : true;
     ctx.fillStyle = exitUnlocked ? "#f4c975" : "#5a4632";
     ctx.strokeStyle = CONFIG.palette.brassDark;
     ctx.lineWidth = 2;
@@ -3694,8 +3821,8 @@ function drawExitDoor(ctx, door, elapsedTime) {
     const plaqueLabel = exitUnlocked
         ? "EXIT"
         : state.activeLevel === 2
-          ? `TUNE 2 MECHS`
-          : "LOCKED";
+            ? `TUNE 2 MECHS`
+            : "LOCKED";
     ctx.fillText(plaqueLabel, centerX, plaqueY + plaqueH * 0.53);
 
     ctx.restore();
@@ -3725,25 +3852,31 @@ function drawPlayer(ctx, player, elapsedTime) {
     const isJumping = player.animState === "jump";
     const isLanding = player.animState === "land";
 
-    const idleBob = player.animState === "idle" ? Math.sin(elapsedTime * 2.8) * 1.1 : 0;
-    const walkBob = isWalking ? Math.abs(Math.sin(player.walkCycle)) * 2.4 : 0;
+    const idleBob = player.animState === "idle" ? Math.sin(elapsedTime * 3.1) * 1.35 : 0;
+    const walkBob = isWalking ? Math.abs(Math.sin(player.walkCycle)) * 2.6 : 0;
     const bob = idleBob + walkBob;
 
-    const stride = isWalking ? Math.sin(player.walkCycle) * 4.5 : isLanding ? 1.5 : 0;
+    const stride = isWalking ? Math.sin(player.walkCycle) * 5.2 : isLanding ? 2.2 : 0;
     const leftBootLift = isWalking
-        ? Math.max(0, Math.sin(player.walkCycle)) * 3
+        ? Math.max(0, Math.sin(player.walkCycle)) * 3.8
         : isJumping
-            ? (player.vy < 0 ? 4 : 2)
+            ? (player.vy < 0 ? 5 : 2)
             : 0;
     const rightBootLift = isWalking
-        ? Math.max(0, -Math.sin(player.walkCycle)) * 3
+        ? Math.max(0, -Math.sin(player.walkCycle)) * 3.8
         : isJumping
-            ? (player.vy < 0 ? 2 : 4)
+            ? (player.vy < 0 ? 2 : 5)
             : 0;
 
+    const armSwing = isWalking
+        ? Math.sin(player.walkCycle) * 4.2
+        : isJumping
+            ? clamp(-player.vy * 0.014, -5, 4)
+            : Math.sin(elapsedTime * 2.2) * 1.1;
+
     const lean = isJumping
-        ? clamp(player.vx * 0.0003, -0.07, 0.07)
-        : clamp(player.vx * 0.00035, -0.08, 0.08);
+        ? clamp(player.vx * 0.00032, -0.075, 0.075)
+        : clamp(player.vx * 0.00038, -0.085, 0.085);
 
     ctx.save();
 
@@ -3814,6 +3947,29 @@ function drawPlayer(ctx, player, elapsedTime) {
     ctx.arc(player.facing * 3, bodyTop + 33 - bob, 3.2, 0, Math.PI * 2);
     ctx.fill();
 
+    // Animated brass coat arm (sways on idle, swings when walking, raises on jump)
+    ctx.strokeStyle = "#7a5128";
+    ctx.lineWidth = 4.2;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(player.facing * 2, bodyTop + 26 - bob);
+    ctx.lineTo(
+        player.facing * 6 + armSwing * 0.7,
+        bodyTop + 38 - bob + (isJumping ? -5 : 0)
+    );
+    ctx.stroke();
+
+    ctx.fillStyle = CONFIG.palette.brassLight;
+    ctx.beginPath();
+    ctx.arc(
+        player.facing * 6 + armSwing * 0.7,
+        bodyTop + 38 - bob + (isJumping ? -5 : 0),
+        2.3,
+        0,
+        Math.PI * 2
+    );
+    ctx.fill();
+
     // Warm amber scarf tail (lifts during jump, flutters during walk)
     const scarfSpeed = isWalking ? 8.5 : 3.2;
     const scarfLift = isJumping ? clamp(-player.vy * 0.012, -6, 6) : 0;
@@ -3850,10 +4006,12 @@ function drawPlayer(ctx, player, elapsedTime) {
     ctx.arc(eyeX, eyeY, 4.5, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = "#ffe596";
+    ctx.fillStyle = isLanding ? "#fff4be" : "#ffe596";
+    ctx.globalAlpha = 0.86 + Math.sin(elapsedTime * 3.4) * 0.14;
     ctx.beginPath();
-    ctx.arc(eyeX + player.facing * 0.8, eyeY, 2.3, 0, Math.PI * 2);
+    ctx.arc(eyeX + player.facing * 0.8, eyeY, isLanding ? 2.8 : 2.3, 0, Math.PI * 2);
     ctx.fill();
+    ctx.globalAlpha = 1;
 
     ctx.restore();
 }
@@ -4340,25 +4498,25 @@ function triggerLevelSuccess() {
     const eyebrow = isLevel1
         ? "LEVEL 1 VICTORY"
         : isLevel2
-          ? "LEVEL 2 VICTORY"
-          : "CHAPTER COMPLETE";
+            ? "LEVEL 2 VICTORY"
+            : "CHAPTER COMPLETE";
     const title = isLevel1
         ? "THE CLOCKMAKER'S ATTIC COMPLETE"
         : isLevel2
-          ? "THE UNSYNCHRONIZED CLOCKWORK COMPLETE"
-          : "Success!";
+            ? "THE UNSYNCHRONIZED CLOCKWORK COMPLETE"
+            : "Success!";
     const message = isLevel1
         ? "All 5 Level 1 objectives completed! You mastered pendulum timing, moving platforms, and friction control."
         : isLevel2
-          ? "You conquered the 3-node metronome, unsynchronized pendulums, mixed friction chambers, and cuckoo weights!"
-          : "You navigated the clockmaker's attic and reached the Exit Door.";
+            ? "You conquered the 3-node metronome, unsynchronized pendulums, mixed friction chambers, and cuckoo weights!"
+            : "You navigated the clockmaker's attic and reached the Exit Door.";
 
     showHudStatusBanner(
         isLevel1
             ? "LEVEL 1 VICTORY! All objectives completed."
             : isLevel2
-              ? "LEVEL 2 VICTORY! The Unsynchronized Clockwork mastered."
-              : "SUCCESS! You reached the attic exit door.",
+                ? "LEVEL 2 VICTORY! The Unsynchronized Clockwork mastered."
+                : "SUCCESS! You reached the attic exit door.",
         "success",
         0
     );
@@ -4533,8 +4691,13 @@ function update(dt) {
             updateMetronome(dt);
             updateMovingPlatforms(dt);
 
+            const tempoGearScale = clamp(
+                getMechanismState(state.activeMechanismId).currentBpm / 72,
+                0.7,
+                1.9
+            );
             for (const gear of state.levelGears) {
-                gear.rotation += gear.speed * dt;
+                gear.rotation += gear.speed * tempoGearScale * dt;
             }
 
             updatePlayer(dt);
@@ -4545,6 +4708,10 @@ function update(dt) {
         updateHudTelemetry();
     } else {
         state.pendulumPhase += 2.05 * dt;
+    }
+
+    if (state.screenTransitionAlpha > 0) {
+        state.screenTransitionAlpha = Math.max(0, state.screenTransitionAlpha - dt * 1.9);
     }
 
     state.clockGearRotation += 0.16 * dt;
@@ -4569,6 +4736,10 @@ function render(ctx) {
 
     if (state.currentScreen === "level") {
         renderAtticLevel(ctx);
+        if (state.screenTransitionAlpha > 0) {
+            ctx.fillStyle = `rgba(10, 7, 5, ${state.screenTransitionAlpha.toFixed(3)})`;
+            ctx.fillRect(0, 0, width, height);
+        }
         return;
     }
 
@@ -4592,6 +4763,10 @@ function render(ctx) {
     drawAtticBeams(ctx, width, height);
     drawDustMotes(ctx, state.dustMotes, elapsedTime);
     drawVignette(ctx, width, height);
+    if (state.screenTransitionAlpha > 0) {
+        ctx.fillStyle = `rgba(10, 7, 5, ${state.screenTransitionAlpha.toFixed(3)})`;
+        ctx.fillRect(0, 0, width, height);
+    }
 }
 
 function gameLoop(timestamp) {
@@ -4773,6 +4948,9 @@ function showScreen(screenName) {
         renderLevelSelectionUI();
     }
 
+    if (state.currentScreen !== screenName) {
+        state.screenTransitionAlpha = screenName === "level" || state.currentScreen === "level" ? 0.55 : 0.24;
+    }
     state.currentScreen = screenName;
 
     for (const [name, section] of Object.entries(state.ui.screens)) {
