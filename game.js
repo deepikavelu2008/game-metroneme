@@ -61,17 +61,25 @@ const CONFIG = {
     levels: {
         1: {
             id: 1,
-            title: "THE DUSTY PENDULUM",
-            objective: "Reach the Exit Door",
+            title: "THE CLOCKMAKER'S ATTIC",
+            objective: "Cross the attic & reach the Exit Door",
             frictionMode: "high",
+            hasMixedFrictionSections: true,
+            pendulumCount: 1,
+            cuckooObstaclesActive: false,
+            showTutorialHints: true,
             bpm: 72,
             unlocked: true
         },
         2: {
             id: 2,
             title: "THE OILED ESCAPEMENT",
-            objective: "Master Zero-Friction Glide to Exit",
+            objective: "Master Zero-Friction Glide & Cuckoo Weights",
             frictionMode: "zero",
+            hasMixedFrictionSections: false,
+            pendulumCount: 2,
+            cuckooObstaclesActive: true,
+            showTutorialHints: false,
             bpm: 72,
             unlocked: true
         },
@@ -80,6 +88,10 @@ const CONFIG = {
             title: "BELFRY GEARWORKS",
             objective: "Reach the Exit Door",
             frictionMode: "high",
+            hasMixedFrictionSections: false,
+            pendulumCount: 2,
+            cuckooObstaclesActive: true,
+            showTutorialHints: false,
             bpm: 112,
             unlocked: false
         },
@@ -88,6 +100,10 @@ const CONFIG = {
             title: "MIDNIGHT CUCKOO",
             objective: "Reach the Exit Door",
             frictionMode: "zero",
+            hasMixedFrictionSections: false,
+            pendulumCount: 2,
+            cuckooObstaclesActive: true,
+            showTutorialHints: false,
             bpm: 128,
             unlocked: false
         }
@@ -152,9 +168,9 @@ const LEVEL_ATTIC_LAYOUT = {
             isMetronome: true,
             pivotX: 522,
             pivotY: 68,
-            length: 242,
-            bobRadius: 22,
-            maxAngle: 0.38,
+            length: 224,
+            bobRadius: 21,
+            maxAngle: 0.36,
             phaseOffset: 0
         },
         {
@@ -167,6 +183,50 @@ const LEVEL_ATTIC_LAYOUT = {
             maxAngle: 0.34,
             phaseOffset: Math.PI
         }
+    ],
+    level1Solids: [
+        { id: "ceiling", type: "wall", x: 0, y: 0, w: 1280, h: 68 },
+        { id: "leftWall", type: "wall", x: 0, y: 0, w: 36, h: 720 },
+        { id: "rightWall", type: "wall", x: 1244, y: 0, w: 36, h: 720 },
+        { id: "mainFloorLeft", type: "floor", frictionMode: "high", x: 0, y: 652, w: 640, h: 68 },
+        { id: "mainFloorRight", type: "floor", frictionMode: "zero", x: 640, y: 652, w: 640, h: 68 },
+        { id: "platLeftLow", type: "platform", frictionMode: "high", x: 118, y: 544, w: 190, h: 24 },
+        {
+            id: "platMoveHoriz",
+            type: "platform",
+            frictionMode: "high",
+            isMoving: true,
+            baseX: 420,
+            baseY: 486,
+            ampX: 84,
+            ampY: 0,
+            phaseOffset: 0,
+            x: 420,
+            y: 486,
+            w: 168,
+            h: 22,
+            dx: 0,
+            dy: 0
+        },
+        { id: "platMidRight", type: "platform", frictionMode: "zero", x: 632, y: 544, w: 140, h: 24 },
+        {
+            id: "platMoveVert",
+            type: "platform",
+            frictionMode: "zero",
+            isMoving: true,
+            baseX: 804,
+            baseY: 438,
+            ampX: 0,
+            ampY: 56,
+            phaseOffset: Math.PI * 0.5,
+            x: 804,
+            y: 438,
+            w: 146,
+            h: 22,
+            dx: 0,
+            dy: 0
+        },
+        { id: "platExitLedge", type: "platform", frictionMode: "zero", x: 964, y: 330, w: 280, h: 26 }
     ],
     gears: [
         { x: 170, y: 432, outerRadius: 54, innerRadius: 18, teeth: 14, rotation: 0.2, speed: 0.45 },
@@ -280,6 +340,7 @@ const state = {
         jumpQueued: false
     },
     levelGears: [],
+    levelSolids: [],
     landingPuffs: [],
     player: {
         x: LEVEL_ATTIC_LAYOUT.playerSpawn.x,
@@ -297,6 +358,8 @@ const state = {
         maxFallSpeed: 940,
         facing: 1,
         onGround: true,
+        standingPlatformId: null,
+        surfaceFriction: "high",
         animState: "idle",
         walkCycle: 0,
         landTimer: 0,
@@ -1258,11 +1321,34 @@ function getCuckooObstacleState(obs, timeSec) {
     };
 }
 
+function getActiveLevelConfig() {
+    return CONFIG.levels[state.activeLevel] || CONFIG.levels[1];
+}
+
+function getActiveSolids() {
+    return state.levelSolids.length > 0 ? state.levelSolids : LEVEL_ATTIC_LAYOUT.solids;
+}
+
+function getActivePendulums() {
+    const levelCfg = getActiveLevelConfig();
+    const count = levelCfg.pendulumCount || 1;
+    return LEVEL_ATTIC_LAYOUT.pendulums.slice(0, count);
+}
+
 function resetLevelEntities() {
     const defaultNode =
         CONFIG.metronome.weightNodes[CONFIG.metronome.defaultNodeIndex] ||
         CONFIG.metronome.weightNodes[1];
+    const levelCfg = getActiveLevelConfig();
+    const sourceSolids =
+        levelCfg.id === 1 ? LEVEL_ATTIC_LAYOUT.level1Solids : LEVEL_ATTIC_LAYOUT.solids;
 
+    state.levelSolids = sourceSolids.map((solid) => ({
+        ...solid,
+        frictionMode: solid.frictionMode || levelCfg.frictionMode || "high",
+        dx: 0,
+        dy: 0
+    }));
     state.levelGears = LEVEL_ATTIC_LAYOUT.gears.map((gear) => ({ ...gear }));
     state.landingPuffs = [];
     state.cuckooClockTime = 0;
@@ -1284,6 +1370,8 @@ function resetLevelEntities() {
     state.player.vy = 0;
     state.player.facing = 1;
     state.player.onGround = true;
+    state.player.standingPlatformId = "mainFloorLeft";
+    state.player.surfaceFriction = levelCfg.frictionMode || "high";
     state.player.animState = "idle";
     state.player.walkCycle = 0;
     state.player.landTimer = 0;
@@ -1333,7 +1421,7 @@ function drawRoundedRectPath(ctx, x, y, w, h, radius) {
 
 function resolvePlayerCollisions(axis) {
     const player = state.player;
-    for (const solid of LEVEL_ATTIC_LAYOUT.solids) {
+    for (const solid of getActiveSolids()) {
         if (!aabbOverlaps(player, solid)) {
             continue;
         }
@@ -1350,6 +1438,8 @@ function resolvePlayerCollisions(axis) {
                 player.y = solid.y - player.h;
                 player.vy = 0;
                 player.onGround = true;
+                player.standingPlatformId = solid.id;
+                player.surfaceFriction = solid.frictionMode || state.frictionMode;
             } else if (player.vy < 0) {
                 player.y = solid.y + solid.h;
                 player.vy = 0;
@@ -1359,6 +1449,10 @@ function resolvePlayerCollisions(axis) {
 }
 
 function resolveCuckooObstacleCollisions(axis) {
+    if (!getActiveLevelConfig().cuckooObstaclesActive) {
+        return;
+    }
+
     const player = state.player;
 
     for (const obs of LEVEL_ATTIC_LAYOUT.cuckooObstacles) {
@@ -1415,12 +1509,38 @@ function detectGround(player) {
         w: player.w - 2,
         h: player.h
     };
-    for (const solid of LEVEL_ATTIC_LAYOUT.solids) {
+    for (const solid of getActiveSolids()) {
         if (aabbOverlaps(probe, solid)) {
+            player.standingPlatformId = solid.id;
+            player.surfaceFriction = solid.frictionMode || state.frictionMode;
             return true;
         }
     }
+    player.standingPlatformId = null;
     return false;
+}
+
+function updateMovingPlatforms() {
+    for (const solid of getActiveSolids()) {
+        if (!solid.isMoving) {
+            continue;
+        }
+
+        const wave = Math.sin(state.pendulumPhase + (solid.phaseOffset || 0));
+        const nextX = solid.baseX + wave * (solid.ampX || 0);
+        const nextY = solid.baseY + wave * (solid.ampY || 0);
+        solid.dx = nextX - solid.x;
+        solid.dy = nextY - solid.y;
+        solid.x = nextX;
+        solid.y = nextY;
+
+        if (state.player.onGround && state.player.standingPlatformId === solid.id) {
+            state.player.x += solid.dx;
+            state.player.y += solid.dy;
+            resolvePlayerCollisions("x");
+            resolvePlayerCollisions("y");
+        }
+    }
 }
 
 function spawnLandingPuffs(x, y, count = 6) {
@@ -1457,13 +1577,18 @@ function updatePlayer(dt) {
     const wasOnGround = player.onGround;
     const moveDir = (state.keys.right ? 1 : 0) - (state.keys.left ? 1 : 0);
 
-    // Horizontal acceleration and deceleration
+    // Horizontal acceleration and deceleration using active surface friction
+    const activeProfile =
+        CONFIG.frictionProfiles[
+        player.onGround ? player.surfaceFriction || state.frictionMode : state.frictionMode
+        ] || CONFIG.frictionProfiles.high;
+
     if (moveDir !== 0) {
         player.facing = moveDir;
-        const accel = player.onGround ? player.groundAccel : player.airAccel;
-        player.vx = moveToward(player.vx, moveDir * player.maxSpeed, accel * dt);
+        const accel = player.onGround ? activeProfile.groundAccel : activeProfile.airAccel;
+        player.vx = moveToward(player.vx, moveDir * activeProfile.maxSpeed, accel * dt);
     } else {
-        const decel = player.onGround ? player.groundDecel : player.airDecel;
+        const decel = player.onGround ? activeProfile.groundDecel : activeProfile.airDecel;
         player.vx = moveToward(player.vx, 0, decel * dt);
     }
 
@@ -1494,6 +1619,7 @@ function updatePlayer(dt) {
     const stepDy = totalDy / steps;
 
     player.onGround = false;
+    player.standingPlatformId = null;
     for (let step = 0; step < steps; step += 1) {
         player.x += stepDx;
         resolvePlayerCollisions("x");
@@ -2013,8 +2139,8 @@ function drawLevelPendulums(ctx, pendulums) {
                 ctx.strokeStyle = isHovered
                     ? "#fff6d6"
                     : isActive
-                      ? "#ffe39f"
-                      : "rgba(229, 190, 115, 0.52)";
+                        ? "#ffe39f"
+                        : "rgba(229, 190, 115, 0.52)";
                 ctx.lineWidth = isHovered || isActive ? 2.2 : 1.4;
                 ctx.beginPath();
                 ctx.arc(nodePos.x, nodePos.y, isHovered ? 12 : 9.5, 0, Math.PI * 2);
@@ -2132,13 +2258,28 @@ function drawLevelPendulums(ctx, pendulums) {
 }
 
 function drawCuckooObstacles(ctx, obstacles) {
+    const isActiveLevel = getActiveLevelConfig().cuckooObstaclesActive;
     ctx.save();
 
     for (const obs of obstacles) {
-        const obsState = getCuckooObstacleState(obs, state.cuckooClockTime);
+        const obsState = isActiveLevel
+            ? getCuckooObstacleState(obs, state.cuckooClockTime)
+            : {
+                phase: "inactive",
+                cycleProgress: 0,
+                progress: 0,
+                isBlocking: false,
+                rect: {
+                    x: obs.anchorX - obs.weightW * 0.5,
+                    y: obs.raisedY,
+                    w: obs.weightW,
+                    h: obs.weightH
+                }
+            };
         const box = obsState.rect;
-        const isWarning = obsState.phase === "warning";
-        const isBlocking = obsState.phase === "blocking" || obsState.phase === "descending";
+        const isWarning = isActiveLevel && obsState.phase === "warning";
+        const isBlocking =
+            isActiveLevel && (obsState.phase === "blocking" || obsState.phase === "descending");
         const pulse = 0.5 + 0.5 * Math.sin(state.elapsedTime * 14);
 
         // Drop-zone warning lane & floor hazard stripe before/during descent
@@ -2186,11 +2327,13 @@ function drawCuckooObstacles(ctx, obstacles) {
         const hx = obs.anchorX - obs.housingW * 0.5;
         const hy = obs.anchorY;
         ctx.fillStyle = "#2b1c12";
-        ctx.strokeStyle = isWarning
-            ? "#ffaa5c"
-            : obsState.phase === "safe"
-              ? "#8dc48a"
-              : CONFIG.palette.brassLight;
+        ctx.strokeStyle = !isActiveLevel
+            ? "rgba(182, 137, 66, 0.35)"
+            : isWarning
+                ? "#ffaa5c"
+                : obsState.phase === "safe"
+                    ? "#8dc48a"
+                    : CONFIG.palette.brassLight;
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.moveTo(obs.anchorX, hy - 12);
@@ -2203,11 +2346,13 @@ function drawCuckooObstacles(ctx, obstacles) {
         ctx.stroke();
 
         // Status indicator light + cycle progress bar
-        ctx.fillStyle = isWarning
-            ? "#ff9e52"
-            : isBlocking
-              ? "#cf766b"
-              : "#8dc48a";
+        ctx.fillStyle = !isActiveLevel
+            ? "rgba(180, 165, 140, 0.45)"
+            : isWarning
+                ? "#ff9e52"
+                : isBlocking
+                    ? "#cf766b"
+                    : "#8dc48a";
         ctx.beginPath();
         ctx.arc(obs.anchorX, hy + 8, 4, 0, Math.PI * 2);
         ctx.fill();
@@ -2215,12 +2360,20 @@ function drawCuckooObstacles(ctx, obstacles) {
         ctx.font = '700 9px Georgia, "Times New Roman", serif';
         ctx.textAlign = "center";
         ctx.textBaseline = "bottom";
-        ctx.fillStyle = isWarning
-            ? "#ffba75"
-            : isBlocking
-              ? "#eba096"
-              : "#a9dba6";
-        const statusTag = isWarning ? "WARN" : isBlocking ? "WAIT" : "OPEN";
+        ctx.fillStyle = !isActiveLevel
+            ? "rgba(220, 205, 180, 0.52)"
+            : isWarning
+                ? "#ffba75"
+                : isBlocking
+                    ? "#eba096"
+                    : "#a9dba6";
+        const statusTag = !isActiveLevel
+            ? "INACTIVE"
+            : isWarning
+                ? "WARN"
+                : isBlocking
+                    ? "WAIT"
+                    : "OPEN";
         ctx.fillText(statusTag, obs.anchorX, hy - 14);
 
         const barW = obs.housingW - 14;
@@ -2290,7 +2443,7 @@ function drawLevelWallsAndFloor(ctx, solids) {
 
     for (const solid of solids) {
         if (solid.type === "floor") {
-            const isZeroFriction = state.frictionMode === "zero";
+            const isZeroFriction = (solid.frictionMode || state.frictionMode) === "zero";
             const floorGrad = ctx.createLinearGradient(0, solid.y, 0, solid.y + solid.h);
             if (isZeroFriction) {
                 floorGrad.addColorStop(0, "#2f434e");
@@ -2304,7 +2457,7 @@ function drawLevelWallsAndFloor(ctx, solids) {
             ctx.fillStyle = floorGrad;
             ctx.fillRect(solid.x, solid.y, solid.w, solid.h);
 
-            // Top floorboard trim (oiled sheen in zero-friction rooms)
+            // Top floorboard trim (oiled sheen on zero-friction sections)
             ctx.fillStyle = isZeroFriction ? "#5d879e" : "#563b25";
             ctx.fillRect(solid.x, solid.y, solid.w, 6);
             ctx.strokeStyle = isZeroFriction
@@ -2319,17 +2472,25 @@ function drawLevelWallsAndFloor(ctx, solids) {
             // Floorboard plank seams & brass nails
             ctx.strokeStyle = "rgba(10, 7, 5, 0.65)";
             ctx.lineWidth = 1.5;
-            for (let px = 64; px < solid.w; px += 96) {
+            for (let px = solid.x + 64; px < solid.x + solid.w; px += 96) {
                 ctx.beginPath();
                 ctx.moveTo(px, solid.y + 6);
                 ctx.lineTo(px, solid.y + solid.h);
                 ctx.stroke();
 
-                ctx.fillStyle = "rgba(229, 190, 115, 0.45)";
+                ctx.fillStyle = isZeroFriction
+                    ? "rgba(156, 219, 250, 0.55)"
+                    : "rgba(229, 190, 115, 0.45)";
                 ctx.beginPath();
                 ctx.arc(px - 8, solid.y + 14, 1.8, 0, Math.PI * 2);
                 ctx.arc(px + 8, solid.y + 14, 1.8, 0, Math.PI * 2);
                 ctx.fill();
+            }
+
+            // Brass seam divider if floor splits into mixed friction sections
+            if (solid.x > 0) {
+                ctx.fillStyle = CONFIG.palette.brassMid;
+                ctx.fillRect(solid.x - 2, solid.y, 4, solid.h);
             }
         } else if (solid.type === "wall") {
             ctx.fillStyle = "#1b130e";
@@ -2363,6 +2524,42 @@ function drawLevelWallsAndFloor(ctx, solids) {
     ctx.restore();
 }
 
+function drawMovingPlatformTracks(ctx, solids) {
+    ctx.save();
+
+    for (const solid of solids) {
+        if (!solid.isMoving) {
+            continue;
+        }
+
+        const startX = solid.baseX - (solid.ampX || 0) + solid.w * 0.5;
+        const endX = solid.baseX + (solid.ampX || 0) + solid.w * 0.5;
+        const startY = solid.baseY - (solid.ampY || 0) + solid.h * 0.5;
+        const endY = solid.baseY + (solid.ampY || 0) + solid.h * 0.5;
+
+        ctx.strokeStyle = "rgba(229, 190, 115, 0.28)";
+        ctx.lineWidth = 3;
+        ctx.setLineDash([6, 6]);
+        ctx.beginPath();
+        ctx.moveTo(startX, startY);
+        ctx.lineTo(endX, endY);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = CONFIG.palette.brassMid;
+        for (const [ex, ey] of [
+            [startX, startY],
+            [endX, endY]
+        ]) {
+            ctx.beginPath();
+            ctx.arc(ex, ey, 4.5, 0, Math.PI * 2);
+            ctx.fill();
+        }
+    }
+
+    ctx.restore();
+}
+
 function drawWoodenPlatforms(ctx, solids) {
     ctx.save();
 
@@ -2373,23 +2570,25 @@ function drawWoodenPlatforms(ctx, solids) {
 
         const { x, y, w, h } = solid;
 
-        // Support brackets beneath platform
-        ctx.fillStyle = "#21160e";
-        ctx.strokeStyle = "rgba(182, 137, 66, 0.25)";
-        ctx.lineWidth = 1.2;
-        const bracketInset = 18;
-        for (const bx of [x + bracketInset, x + w - bracketInset - 14]) {
-            ctx.beginPath();
-            ctx.moveTo(bx, y + h);
-            ctx.lineTo(bx + 14, y + h);
-            ctx.lineTo(bx + 7, y + h + 16);
-            ctx.closePath();
-            ctx.fill();
-            ctx.stroke();
+        // Support brackets beneath static platforms
+        if (!solid.isMoving) {
+            ctx.fillStyle = "#21160e";
+            ctx.strokeStyle = "rgba(182, 137, 66, 0.25)";
+            ctx.lineWidth = 1.2;
+            const bracketInset = 18;
+            for (const bx of [x + bracketInset, x + w - bracketInset - 14]) {
+                ctx.beginPath();
+                ctx.moveTo(bx, y + h);
+                ctx.lineTo(bx + 14, y + h);
+                ctx.lineTo(bx + 7, y + h + 16);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+            }
         }
 
         // Wooden or oiled-steel plank body
-        const isZeroFriction = state.frictionMode === "zero";
+        const isZeroFriction = (solid.frictionMode || state.frictionMode) === "zero";
         const platGrad = ctx.createLinearGradient(x, y, x, y + h);
         if (isZeroFriction) {
             platGrad.addColorStop(0, "#4f7285");
@@ -2407,10 +2606,20 @@ function drawWoodenPlatforms(ctx, solids) {
         // Top bevel edge & trim
         ctx.strokeStyle = isZeroFriction
             ? "rgba(156, 219, 250, 0.72)"
-            : "rgba(229, 190, 115, 0.52)";
-        ctx.lineWidth = 1.5;
+            : solid.isMoving
+                ? "#ffe39f"
+                : "rgba(229, 190, 115, 0.52)";
+        ctx.lineWidth = solid.isMoving ? 1.8 : 1.5;
         drawRoundedRectPath(ctx, x + 0.5, y + 0.5, w - 1, h - 1, 4);
         ctx.stroke();
+
+        // Center gear badge on moving platforms
+        if (solid.isMoving) {
+            ctx.fillStyle = CONFIG.palette.brassLight;
+            ctx.beginPath();
+            ctx.arc(x + w * 0.5, y + h * 0.5, 4, 0, Math.PI * 2);
+            ctx.fill();
+        }
 
         // Plank joint seams & corner rivets
         ctx.strokeStyle = "rgba(12, 8, 5, 0.6)";
@@ -2692,9 +2901,82 @@ function drawPlayer(ctx, player, elapsedTime) {
     ctx.restore();
 }
 
+function drawStartPoint(ctx, spawn) {
+    const cx = spawn.x + 16;
+    const floorY = 652;
+
+    ctx.save();
+
+    // Brass floor plate at starting point
+    ctx.fillStyle = "#2e2015";
+    ctx.strokeStyle = CONFIG.palette.brassLight;
+    ctx.lineWidth = 1.6;
+    drawRoundedRectPath(ctx, cx - 28, floorY - 6, 56, 8, 3);
+    ctx.fill();
+    ctx.stroke();
+
+    // Small engraved START signpost plaque on left side of spawn
+    const signX = cx - 44;
+    const signY = floorY - 38;
+    ctx.fillStyle = "#1b130d";
+    ctx.strokeStyle = CONFIG.palette.brassMid;
+    ctx.lineWidth = 1.4;
+    drawRoundedRectPath(ctx, signX, signY, 50, 18, 4);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = CONFIG.palette.brassLight;
+    ctx.font = '700 10px Georgia, "Times New Roman", serif';
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("START", signX + 25, signY + 9.5);
+
+    ctx.restore();
+}
+
+function drawLevelTutorialHints(ctx) {
+    if (!getActiveLevelConfig().showTutorialHints) {
+        return;
+    }
+
+    const hints = [
+        { x: 212, y: 492, text: "1. Move (A/D or ←/→) & Jump (Space)" },
+        { x: 522, y: 336, text: "2. Slide Weight (1/2 or Drag) for Tempo" },
+        { x: 640, y: 634, text: "HIGH FRICTION   |   ZERO FRICTION (Glide!)" },
+        { x: 877, y: 304, text: "3. Ride lift to EXIT Door" }
+    ];
+
+    ctx.save();
+    ctx.font = '600 11px Georgia, "Times New Roman", serif';
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+
+    for (const hint of hints) {
+        const textW = ctx.measureText(hint.text).width;
+        const boxW = textW + 18;
+        const boxH = 22;
+        const boxX = hint.x - boxW * 0.5;
+        const boxY = hint.y - boxH * 0.5;
+
+        ctx.fillStyle = "rgba(15, 11, 8, 0.84)";
+        ctx.strokeStyle = "rgba(229, 190, 115, 0.45)";
+        ctx.lineWidth = 1.2;
+        drawRoundedRectPath(ctx, boxX, boxY, boxW, boxH, 5);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = CONFIG.palette.ivory;
+        ctx.fillText(hint.text, hint.x, hint.y + 0.5);
+    }
+
+    ctx.restore();
+}
+
 function renderAtticLevel(ctx) {
     const { width, height, elapsedTime } = state;
     const { scale, offsetX, offsetY } = getWorldTransform(width, height);
+    const activeSolids = getActiveSolids();
+    const activePendulums = getActivePendulums();
 
     // Fill outer letterbox areas seamlessly with dark attic timber
     ctx.fillStyle = "#0b0806";
@@ -2708,11 +2990,14 @@ function renderAtticLevel(ctx) {
     drawLevelGears(ctx, state.levelGears);
     drawLevelRopes(ctx, LEVEL_ATTIC_LAYOUT.ropes, elapsedTime);
     drawLevelAntiqueClocks(ctx, LEVEL_ATTIC_LAYOUT.clocks, elapsedTime);
+    drawMovingPlatformTracks(ctx, activeSolids);
     drawCuckooObstacles(ctx, LEVEL_ATTIC_LAYOUT.cuckooObstacles);
-    drawLevelPendulums(ctx, LEVEL_ATTIC_LAYOUT.pendulums);
-    drawLevelWallsAndFloor(ctx, LEVEL_ATTIC_LAYOUT.solids);
-    drawWoodenPlatforms(ctx, LEVEL_ATTIC_LAYOUT.solids);
+    drawLevelPendulums(ctx, activePendulums);
+    drawLevelWallsAndFloor(ctx, activeSolids);
+    drawWoodenPlatforms(ctx, activeSolids);
+    drawStartPoint(ctx, LEVEL_ATTIC_LAYOUT.playerSpawn);
     drawExitDoor(ctx, LEVEL_ATTIC_LAYOUT.exitDoor, elapsedTime);
+    drawLevelTutorialHints(ctx);
     drawPlayer(ctx, state.player, elapsedTime);
 
     ctx.restore();
@@ -2726,8 +3011,13 @@ function renderAtticLevel(ctx) {
 /* -------------------------------------------------------------------------- */
 
 function getFrictionState() {
+    const levelCfg = getActiveLevelConfig();
+    const activeMode =
+        levelCfg.hasMixedFrictionSections && state.player.onGround
+            ? state.player.surfaceFriction || state.frictionMode
+            : state.frictionMode;
     const profile =
-        CONFIG.frictionProfiles[state.frictionMode] || CONFIG.frictionProfiles.high;
+        CONFIG.frictionProfiles[activeMode] || CONFIG.frictionProfiles.high;
     return {
         key: profile.key,
         text: profile.label,
@@ -2947,7 +3237,7 @@ function checkLevelObjectivesAndHazards() {
         return;
     }
 
-    for (const p of LEVEL_ATTIC_LAYOUT.pendulums) {
+    for (const p of getActivePendulums()) {
         const angle = getPendulumAngle(p);
         const bobX = p.pivotX + Math.sin(angle) * p.length;
         const bobY = p.pivotY + Math.cos(angle) * p.length;
@@ -3033,8 +3323,11 @@ function update(dt) {
         }
 
         if (!state.isPaused && state.levelOutcome === null) {
-            updateCuckooObstacles(dt);
+            if (getActiveLevelConfig().cuckooObstaclesActive) {
+                updateCuckooObstacles(dt);
+            }
             updateMetronome(dt);
+            updateMovingPlatforms();
 
             for (const gear of state.levelGears) {
                 gear.rotation += gear.speed * dt;
