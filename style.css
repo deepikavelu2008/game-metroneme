@@ -1,0 +1,63 @@
+:root {
+  --attic-void: #090706;
+  --attic-timber: #16110d;
+  --attic-oak: #241a13;
+  --brass-dark: #6b4e24;
+  --brass-mid: #b68942;
+  --brass-bright: #e5be73;
+  --lantern-amber: rgba(235, 168, 72, 0.14);
+  --ivory-text: #efe3cc;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: var(--attic-void);
+  color: var(--ivory-text);
+  font-family: Georgia, "Times New Roman", serif;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.attic-stage {
+  position: relative;
+  width: 100vw;
+  height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(8px, 1.5vw, 18px);
+  background:
+    radial-gradient(circle at 50% 28%, var(--lantern-amber), transparent 62%),
+    radial-gradient(circle at 50% 50%, #17120e 0%, #0d0a08 65%, var(--attic-void) 100%);
+}
+
+.canvas-frame {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid rgba(182, 137, 66, 0.35);
+  box-shadow:
+    0 0 0 1px rgba(10, 8, 6, 0.9),
+    inset 0 0 32px rgba(0, 0, 0, 0.75),
+    0 18px 48px rgba(0, 0, 0, 0.85);
+  background-color: var(--attic-timber);
+}
+
+#game-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
