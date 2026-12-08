@@ -1,11 +1,13 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>CUCKOO METRONOME</title>
   <link rel="stylesheet" href="style.css">
 </head>
+
 <body>
   <main class="attic-stage" aria-label="Cuckoo Metronome Stage">
     <div class="canvas-frame">
@@ -13,11 +15,7 @@
 
       <div class="ui-overlay">
         <!-- Main Menu Screen -->
-        <section
-          id="screen-menu"
-          class="ui-screen is-active"
-          aria-label="Main Menu"
-        >
+        <section id="screen-menu" class="ui-screen is-active" aria-label="Main Menu">
           <div class="menu-card">
             <div class="brass-rivet rivet-tl" aria-hidden="true"></div>
             <div class="brass-rivet rivet-tr" aria-hidden="true"></div>
@@ -36,42 +34,25 @@
             </header>
 
             <nav class="menu-actions" aria-label="Main Menu Actions">
-              <button
-                id="btn-start"
-                class="menu-btn menu-btn-primary"
-                type="button"
-              >
+              <button id="btn-start" class="menu-btn menu-btn-primary" type="button">
                 <span class="btn-ornament" aria-hidden="true">&#9670;</span>
                 <span class="btn-label">Start Game</span>
                 <span class="btn-meta">Level 1</span>
               </button>
 
-              <button
-                id="btn-levels"
-                class="menu-btn"
-                type="button"
-              >
+              <button id="btn-levels" class="menu-btn" type="button">
                 <span class="btn-ornament" aria-hidden="true">&#9881;</span>
                 <span class="btn-label">Level Selection</span>
-                <span class="btn-meta">2 Chapters</span>
+                <span class="btn-meta">3 Chapters</span>
               </button>
 
-              <button
-                id="btn-instructions"
-                class="menu-btn"
-                type="button"
-              >
+              <button id="btn-instructions" class="menu-btn" type="button">
                 <span class="btn-ornament" aria-hidden="true">&#9788;</span>
                 <span class="btn-label">Instructions</span>
                 <span class="btn-meta">How to Play</span>
               </button>
 
-              <button
-                id="btn-sound"
-                class="menu-btn menu-btn-sound"
-                type="button"
-                aria-pressed="true"
-              >
+              <button id="btn-sound" class="menu-btn menu-btn-sound" type="button" aria-pressed="true">
                 <span class="btn-ornament" aria-hidden="true">&#9834;</span>
                 <span class="btn-label">Sound</span>
                 <span id="sound-status" class="btn-status is-on">UNMUTED</span>
@@ -79,16 +60,8 @@
 
               <div class="volume-control-row" aria-label="Master Volume Control">
                 <label class="volume-label" for="slider-master-volume">Master Volume</label>
-                <input
-                  id="slider-master-volume"
-                  class="volume-slider"
-                  type="range"
-                  min="0"
-                  max="100"
-                  step="5"
-                  value="75"
-                  aria-label="Master Volume"
-                />
+                <input id="slider-master-volume" class="volume-slider" type="range" min="0" max="100" step="5"
+                  value="75" aria-label="Master Volume" />
                 <span id="menu-volume-value" class="volume-value">75%</span>
               </div>
             </nav>
@@ -96,13 +69,8 @@
         </section>
 
         <!-- Level Selection Screen -->
-        <section
-          id="screen-levels"
-          class="ui-screen"
-          aria-label="Level Selection"
-          aria-hidden="true"
-        >
-          <div class="panel-card">
+        <section id="screen-levels" class="ui-screen" aria-label="Level Selection" aria-hidden="true">
+          <div class="panel-card panel-card-levels">
             <div class="brass-rivet rivet-tl" aria-hidden="true"></div>
             <div class="brass-rivet rivet-tr" aria-hidden="true"></div>
             <div class="brass-rivet rivet-bl" aria-hidden="true"></div>
@@ -114,12 +82,7 @@
             </header>
 
             <div class="level-grid" role="list">
-              <article
-                id="level-card-1"
-                class="level-card is-unlocked"
-                role="listitem"
-                data-level="1"
-              >
+              <article id="level-card-1" class="level-card is-unlocked" role="listitem" data-level="1">
                 <div class="level-card-top">
                   <span class="level-number">LEVEL 1</span>
                   <span id="level-state-1" class="level-state-pill is-unlocked">UNLOCKED</span>
@@ -127,24 +90,15 @@
                 <h3 class="level-name">The Clockmaker's Attic</h3>
                 <p class="level-meta">Intro Stage &bull; 2-Node Pendulum &bull; Mixed Friction</p>
                 <p id="level-completion-1" class="level-completion">Completion: Not Completed</p>
-                <button
-                  id="btn-play-level-1"
-                  class="menu-btn menu-btn-primary menu-btn-compact level-action-btn"
-                  type="button"
-                  data-level-action="1"
-                >
+                <button id="btn-play-level-1" class="menu-btn menu-btn-primary menu-btn-compact level-action-btn"
+                  type="button" data-level-action="1">
                   <span class="btn-ornament" aria-hidden="true">&#9654;</span>
                   <span class="btn-label">Play Level 1</span>
                 </button>
               </article>
 
-              <article
-                id="level-card-2"
-                class="level-card is-locked"
-                role="listitem"
-                data-level="2"
-                aria-disabled="true"
-              >
+              <article id="level-card-2" class="level-card is-locked" role="listitem" data-level="2"
+                aria-disabled="true">
                 <div class="level-card-top">
                   <span class="level-number">LEVEL 2</span>
                   <span id="level-state-2" class="level-state-pill is-locked">LOCKED</span>
@@ -152,14 +106,24 @@
                 <h3 class="level-name">The Unsynchronized Clockwork</h3>
                 <p class="level-meta">3 Mechanisms &bull; Cuckoo Weights &bull; Multi-Room</p>
                 <p id="level-completion-2" class="level-completion">Completion: Complete Level 1 to Unlock</p>
-                <button
-                  id="btn-play-level-2"
-                  class="menu-btn menu-btn-compact level-action-btn"
-                  type="button"
-                  data-level-action="2"
-                  disabled
-                  aria-disabled="true"
-                >
+                <button id="btn-play-level-2" class="menu-btn menu-btn-compact level-action-btn" type="button"
+                  data-level-action="2" disabled aria-disabled="true">
+                  <span class="btn-ornament" aria-hidden="true">&#128274;</span>
+                  <span class="btn-label">Locked</span>
+                </button>
+              </article>
+
+              <article id="level-card-3" class="level-card is-locked" role="listitem" data-level="3"
+                aria-disabled="true">
+                <div class="level-card-top">
+                  <span class="level-number">LEVEL 3</span>
+                  <span id="level-state-3" class="level-state-pill is-locked">LOCKED</span>
+                </div>
+                <h3 class="level-name">The Grandmaster's Time Vault</h3>
+                <p class="level-meta">3 Mechanisms &bull; Vault Locks &bull; Master Gauntlet</p>
+                <p id="level-completion-3" class="level-completion">Completion: Complete Level 2 to Unlock</p>
+                <button id="btn-play-level-3" class="menu-btn menu-btn-compact level-action-btn" type="button"
+                  data-level-action="3" disabled aria-disabled="true">
                   <span class="btn-ornament" aria-hidden="true">&#128274;</span>
                   <span class="btn-label">Locked</span>
                 </button>
@@ -178,12 +142,7 @@
         </section>
 
         <!-- Instructions Screen -->
-        <section
-          id="screen-instructions"
-          class="ui-screen"
-          aria-label="Instructions"
-          aria-hidden="true"
-        >
+        <section id="screen-instructions" class="ui-screen" aria-label="Instructions" aria-hidden="true">
           <div class="panel-card panel-card-wide">
             <div class="brass-rivet rivet-tl" aria-hidden="true"></div>
             <div class="brass-rivet rivet-tr" aria-hidden="true"></div>
@@ -197,16 +156,22 @@
 
             <ul class="instructions-list">
               <li>
-                <strong>Slide Pendulum Weights:</strong> Drag pendulum weights directly or press <kbd>1</kbd>-<kbd>3</kbd> / <kbd>&uarr;</kbd><kbd>&darr;</kbd> (<kbd>Q</kbd> in Level 2) to change tempos and sync moving platforms.
+                <strong>Slide Pendulum Weights:</strong> Drag pendulum weights directly or press
+                <kbd>1</kbd>-<kbd>3</kbd> / <kbd>&uarr;</kbd><kbd>&darr;</kbd> (<kbd>Q</kbd> in Level 2) to change
+                tempos and sync moving platforms.
               </li>
               <li>
-                <strong>High &amp; Zero Friction:</strong> Brown planks brake quickly; icy blue surfaces preserve your horizontal momentum.
+                <strong>High &amp; Zero Friction:</strong> Brown planks brake quickly; icy blue surfaces preserve your
+                horizontal momentum.
               </li>
               <li>
-                <strong>Wait Out Cuckoo Weights:</strong> Watch chalet warning doors in Level 2 and pause beneath safe openings before crossing.
+                <strong>Wait Out Cuckoo Weights:</strong> Watch chalet warning doors in Level 2 and pause beneath safe
+                openings before crossing.
               </li>
               <li>
-                <strong>Desktop &amp; Mobile Controls:</strong> <kbd>A</kbd>/<kbd>D</kbd> or <kbd>&larr;</kbd>/<kbd>&rarr;</kbd> Move &bull; <kbd>Space</kbd> Jump &bull; Touch buttons &amp; drag on mobile &bull; <kbd>P</kbd> Pause &bull; <kbd>R</kbd> Restart &bull; <kbd>M</kbd> Mute.
+                <strong>Desktop &amp; Mobile Controls:</strong> <kbd>A</kbd>/<kbd>D</kbd> or
+                <kbd>&larr;</kbd>/<kbd>&rarr;</kbd> Move &bull; <kbd>Space</kbd> Jump &bull; Touch buttons &amp; drag on
+                mobile &bull; <kbd>P</kbd> Pause &bull; <kbd>R</kbd> Restart &bull; <kbd>M</kbd> Mute.
               </li>
             </ul>
 
@@ -220,12 +185,7 @@
         </section>
 
         <!-- Level 1 Screen -->
-        <section
-          id="screen-level"
-          class="ui-screen ui-screen-hud"
-          aria-label="Level 1"
-          aria-hidden="true"
-        >
+        <section id="screen-level" class="ui-screen ui-screen-hud" aria-label="Level 1" aria-hidden="true">
           <header class="level-hud-bar" aria-label="Gameplay HUD">
             <div class="hud-telemetry">
               <div class="hud-badge">
@@ -270,16 +230,8 @@
               </button>
               <label class="hud-volume-control" for="slider-hud-volume" aria-label="HUD Master Volume">
                 <span class="hud-label">VOL</span>
-                <input
-                  id="slider-hud-volume"
-                  class="volume-slider volume-slider-compact"
-                  type="range"
-                  min="0"
-                  max="100"
-                  step="5"
-                  value="75"
-                  aria-label="Master Volume"
-                />
+                <input id="slider-hud-volume" class="volume-slider volume-slider-compact" type="range" min="0" max="100"
+                  step="5" value="75" aria-label="Master Volume" />
                 <span id="hud-volume-value" class="hud-subvalue volume-value-compact">75%</span>
               </label>
               <button id="btn-level-back" class="hud-btn" type="button">
@@ -288,19 +240,10 @@
             </div>
           </header>
 
-          <div
-            id="hud-status-banner"
-            class="hud-status-banner"
-            role="status"
-            aria-live="polite"
-          ></div>
+          <div id="hud-status-banner" class="hud-status-banner" role="status" aria-live="polite"></div>
 
           <!-- Level 1 Objectives Tracker -->
-          <aside
-            id="hud-objectives-panel"
-            class="hud-objectives-panel"
-            aria-label="Level 1 Objectives"
-          >
+          <aside id="hud-objectives-panel" class="hud-objectives-panel" aria-label="Level 1 Objectives">
             <div class="objectives-header">
               <span class="hud-label">OBJECTIVES</span>
               <strong id="hud-objectives-progress" class="hud-value">0 / 5</strong>
@@ -330,11 +273,7 @@
           </aside>
 
           <!-- Pause & Outcome Overlay -->
-          <div
-            id="hud-overlay-modal"
-            class="hud-modal"
-            aria-hidden="true"
-          >
+          <div id="hud-overlay-modal" class="hud-modal" aria-hidden="true">
             <div class="hud-modal-card">
               <div class="brass-rivet rivet-tl" aria-hidden="true"></div>
               <div class="brass-rivet rivet-tr" aria-hidden="true"></div>
@@ -371,48 +310,24 @@
           <!-- Mobile / Touch On-Screen Controls -->
           <div class="mobile-controls-overlay" aria-label="Touch Controls">
             <div class="touch-cluster touch-cluster-left">
-              <button
-                id="touch-left"
-                class="touch-btn"
-                type="button"
-                aria-label="Move Left"
-              >
+              <button id="touch-left" class="touch-btn" type="button" aria-label="Move Left">
                 &larr;
               </button>
-              <button
-                id="touch-right"
-                class="touch-btn"
-                type="button"
-                aria-label="Move Right"
-              >
+              <button id="touch-right" class="touch-btn" type="button" aria-label="Move Right">
                 &rarr;
               </button>
             </div>
 
             <div class="touch-cluster touch-cluster-right">
-              <button
-                id="touch-mech"
-                class="touch-btn touch-btn-utility"
-                type="button"
-                aria-label="Switch Mechanism"
-                hidden
-              >
+              <button id="touch-mech" class="touch-btn touch-btn-utility" type="button" aria-label="Switch Mechanism"
+                hidden>
                 Mech
               </button>
-              <button
-                id="touch-weight"
-                class="touch-btn touch-btn-utility"
-                type="button"
-                aria-label="Cycle Weight Node"
-              >
+              <button id="touch-weight" class="touch-btn touch-btn-utility" type="button"
+                aria-label="Cycle Weight Node">
                 Node
               </button>
-              <button
-                id="touch-jump"
-                class="touch-btn touch-btn-jump"
-                type="button"
-                aria-label="Jump"
-              >
+              <button id="touch-jump" class="touch-btn touch-btn-jump" type="button" aria-label="Jump">
                 Jump
               </button>
             </div>
@@ -442,4 +357,5 @@
 
   <script src="game.js" defer></script>
 </body>
+
 </html>
