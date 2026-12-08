@@ -607,6 +607,12 @@ kbd {
 
 .hud-friction-badge {
   font-size: 0.78rem;
+  transition: transform 200ms ease, text-shadow 200ms ease;
+}
+
+.hud-friction-badge.is-friction-changed {
+  transform: scale(1.09);
+  text-shadow: 0 0 12px rgba(255, 240, 196, 0.7);
 }
 
 .hud-friction-badge.is-high {
