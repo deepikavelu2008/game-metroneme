@@ -34,6 +34,36 @@ const CONFIG = {
                 ratio: 0.74,
                 bpm: 72
             }
+        ],
+        level2DefaultNodeIndex: 1,
+        level2WeightNodes: [
+            {
+                id: 0,
+                key: "upper",
+                label: "Upper",
+                shortLabel: "UPPER (FAST)",
+                tag: "1",
+                ratio: 0.3,
+                bpm: 124
+            },
+            {
+                id: 1,
+                key: "middle",
+                label: "Middle",
+                shortLabel: "MIDDLE (MID)",
+                tag: "2",
+                ratio: 0.54,
+                bpm: 90
+            },
+            {
+                id: 2,
+                key: "lower",
+                label: "Lower",
+                shortLabel: "LOWER (SLOW)",
+                tag: "3",
+                ratio: 0.8,
+                bpm: 60
+            }
         ]
     },
     frictionProfiles: {
@@ -73,14 +103,14 @@ const CONFIG = {
         },
         2: {
             id: 2,
-            title: "THE OILED ESCAPEMENT",
-            objective: "Master Zero-Friction Glide & Cuckoo Weights",
+            title: "THE UNSYNCHRONIZED CLOCKWORK",
+            objective: "Navigate all rooms & reach the Exit Door",
             frictionMode: "zero",
-            hasMixedFrictionSections: false,
-            pendulumCount: 2,
+            hasMixedFrictionSections: true,
+            pendulumCount: 3,
             cuckooObstaclesActive: true,
             showTutorialHints: false,
-            bpm: 72,
+            bpm: 90,
             unlocked: true
         },
         3: {
@@ -227,6 +257,121 @@ const LEVEL_ATTIC_LAYOUT = {
             dy: 0
         },
         { id: "platExitLedge", type: "platform", frictionMode: "zero", x: 964, y: 330, w: 280, h: 26 }
+    ],
+    level2Pendulums: [
+        {
+            id: "l2PendulumMain",
+            isMetronome: true,
+            pivotX: 460,
+            pivotY: 68,
+            length: 218,
+            bobRadius: 21,
+            maxAngle: 0.36,
+            phaseOffset: 0,
+            speedScale: 1.0
+        },
+        {
+            id: "l2PendulumMidRight",
+            isMetronome: false,
+            pivotX: 750,
+            pivotY: 68,
+            length: 212,
+            bobRadius: 20,
+            maxAngle: 0.32,
+            phaseOffset: Math.PI * 0.65,
+            speedScale: 1.18
+        },
+        {
+            id: "l2PendulumUpperRight",
+            isMetronome: false,
+            pivotX: 966,
+            pivotY: 68,
+            length: 168,
+            bobRadius: 18,
+            maxAngle: 0.3,
+            phaseOffset: Math.PI * 1.35,
+            speedScale: 0.88
+        }
+    ],
+    level2Solids: [
+        { id: "ceiling", type: "wall", x: 0, y: 0, w: 1280, h: 68 },
+        { id: "leftWall", type: "wall", x: 0, y: 0, w: 36, h: 720 },
+        { id: "rightWall", type: "wall", x: 1244, y: 0, w: 36, h: 720 },
+        // Room 1 (Left High-Friction), Room 2 (Center Zero-Friction), Room 3 (Right High-Friction)
+        { id: "l2FloorLeft", type: "floor", frictionMode: "high", x: 0, y: 652, w: 460, h: 68 },
+        { id: "l2FloorMid", type: "floor", frictionMode: "zero", x: 460, y: 652, w: 440, h: 68 },
+        { id: "l2FloorRight", type: "floor", frictionMode: "high", x: 900, y: 652, w: 380, h: 68 },
+        // Connected platform sections across all three rooms
+        { id: "l2Step1", type: "platform", frictionMode: "high", x: 112, y: 544, w: 170, h: 24 },
+        {
+            id: "l2MoveBridge1",
+            type: "platform",
+            frictionMode: "high",
+            isMoving: true,
+            baseX: 356,
+            baseY: 486,
+            ampX: 68,
+            ampY: 0,
+            phaseOffset: 0,
+            x: 356,
+            y: 486,
+            w: 144,
+            h: 22,
+            dx: 0,
+            dy: 0
+        },
+        { id: "l2CenterHub", type: "platform", frictionMode: "zero", x: 560, y: 442, w: 196, h: 24 },
+        {
+            id: "l2MoveVertMid",
+            type: "platform",
+            frictionMode: "zero",
+            isMoving: true,
+            baseX: 782,
+            baseY: 392,
+            ampX: 0,
+            ampY: 58,
+            phaseOffset: Math.PI * 0.4,
+            x: 782,
+            y: 392,
+            w: 136,
+            h: 22,
+            dx: 0,
+            dy: 0
+        },
+        { id: "l2HighBridge", type: "platform", frictionMode: "high", x: 876, y: 404, w: 128, h: 24 },
+        { id: "l2Recovery1", type: "platform", frictionMode: "high", x: 944, y: 544, w: 156, h: 24 },
+        { id: "l2Recovery2", type: "platform", frictionMode: "high", x: 1094, y: 444, w: 140, h: 24 },
+        { id: "l2ExitLedge", type: "platform", frictionMode: "zero", x: 1012, y: 330, w: 232, h: 26 }
+    ],
+    level2CuckooObstacles: [
+        {
+            id: "l2CuckooCenter",
+            anchorX: 642,
+            anchorY: 236,
+            housingW: 44,
+            housingH: 34,
+            weightW: 30,
+            weightH: 48,
+            raisedY: 298,
+            loweredY: 392,
+            floorY: 442,
+            period: 4.1,
+            phaseOffset: 0.4
+        },
+        {
+            id: "l2CuckooExit",
+            anchorX: 1090,
+            anchorY: 68,
+            housingW: 48,
+            housingH: 40,
+            weightW: 32,
+            weightH: 50,
+            raisedY: 148,
+            loweredY: 278,
+            floorY: 330,
+            period: 4.9,
+            phaseOffset: 2.1
+        }
     ],
     gears: [
         { x: 170, y: 432, outerRadius: 54, innerRadius: 18, teeth: 14, rotation: 0.2, speed: 0.45 },
@@ -1081,27 +1226,46 @@ function clearInputKeys() {
     state.keys.jumpQueued = false;
 }
 
+function getActiveWeightNodes() {
+    return state.activeLevel === 2
+        ? CONFIG.metronome.level2WeightNodes
+        : CONFIG.metronome.weightNodes;
+}
+
+function getDefaultWeightNodeIndex() {
+    return state.activeLevel === 2
+        ? CONFIG.metronome.level2DefaultNodeIndex
+        : CONFIG.metronome.defaultNodeIndex;
+}
+
+function getActiveWeightBounds() {
+    const nodes = getActiveWeightNodes();
+    return {
+        minRatio: nodes[0].ratio,
+        maxRatio: nodes[nodes.length - 1].ratio
+    };
+}
+
 function clampWeightRatio(ratio) {
-    const minRatio = CONFIG.metronome.minRatio;
-    const maxRatio = CONFIG.metronome.maxRatio;
+    const { minRatio, maxRatio } = getActiveWeightBounds();
+    const nodes = getActiveWeightNodes();
     if (!Number.isFinite(ratio)) {
-        return CONFIG.metronome.weightNodes[CONFIG.metronome.defaultNodeIndex].ratio;
+        return nodes[getDefaultWeightNodeIndex()].ratio;
     }
     return clamp(ratio, minRatio, maxRatio);
 }
 
 function getMetronomePendulum() {
-    return (
-        LEVEL_ATTIC_LAYOUT.pendulums.find((p) => p.isMetronome) ||
-        LEVEL_ATTIC_LAYOUT.pendulums[0]
-    );
+    const pendulums = getActivePendulums();
+    return pendulums.find((p) => p.isMetronome) || pendulums[0];
 }
 
 function getPendulumAngle(pendulum) {
     if (!Number.isFinite(state.pendulumPhase)) {
         state.pendulumPhase = 0;
     }
-    return Math.sin(state.pendulumPhase + pendulum.phaseOffset) * pendulum.maxAngle;
+    const speedScale = pendulum.speedScale || 1;
+    return Math.sin(state.pendulumPhase * speedScale + pendulum.phaseOffset) * pendulum.maxAngle;
 }
 
 function getWeightNodeWorldPos(pendulum, ratio) {
@@ -1116,7 +1280,7 @@ function getWeightNodeWorldPos(pendulum, ratio) {
 }
 
 function nearestWeightNode(ratio) {
-    const nodes = CONFIG.metronome.weightNodes;
+    const nodes = getActiveWeightNodes();
     let bestNode = nodes[0];
     let bestDist = Infinity;
     for (const node of nodes) {
@@ -1187,8 +1351,9 @@ function updateSnapEffects(dt) {
 
 function computeBpmFromWeightRatio(ratio) {
     const safeRatio = clampWeightRatio(ratio);
-    const fastNode = CONFIG.metronome.weightNodes[0];
-    const slowNode = CONFIG.metronome.weightNodes[1];
+    const nodes = getActiveWeightNodes();
+    const fastNode = nodes[0];
+    const slowNode = nodes[nodes.length - 1];
     const t = clamp(
         (safeRatio - fastNode.ratio) / (slowNode.ratio - fastNode.ratio),
         0,
@@ -1198,9 +1363,8 @@ function computeBpmFromWeightRatio(ratio) {
 }
 
 function updateWeightNodeUI() {
-    const node =
-        CONFIG.metronome.weightNodes[state.metronome.activeNodeIndex] ||
-        CONFIG.metronome.weightNodes[1];
+    const nodes = getActiveWeightNodes();
+    const node = nodes[state.metronome.activeNodeIndex] || nodes[getDefaultWeightNodeIndex()];
 
     if (state.ui.btnWeightNode) {
         state.ui.btnWeightNode.textContent = `Weight: ${node.label}`;
@@ -1214,7 +1378,8 @@ function selectWeightNode(nodeIndex, announce = true) {
     if (!Number.isInteger(nodeIndex)) {
         return;
     }
-    const node = CONFIG.metronome.weightNodes[nodeIndex];
+    const nodes = getActiveWeightNodes();
+    const node = nodes[nodeIndex];
     if (!node) {
         return;
     }
@@ -1235,7 +1400,7 @@ function selectWeightNode(nodeIndex, announce = true) {
 
     const pendulum = getMetronomePendulum();
     spawnSnapFeedback(pendulum, node);
-    playTone(node.id === 0 ? 740 : 520, 0.06, "triangle", 0.05);
+    playTone(node.id === 0 ? 740 : node.id === 1 ? 610 : 490, 0.06, "triangle", 0.05);
 
     if (changed && state.ui.hudLevelBpm) {
         state.ui.hudLevelBpm.classList.add("is-tempo-changed");
@@ -1255,7 +1420,14 @@ function selectWeightNode(nodeIndex, announce = true) {
 }
 
 function toggleWeightNode() {
-    const nextIndex = state.metronome.activeNodeIndex === 0 ? 1 : 0;
+    const nodes = getActiveWeightNodes();
+    const nextIndex = (state.metronome.activeNodeIndex + 1) % nodes.length;
+    selectWeightNode(nextIndex, true);
+}
+
+function stepWeightNode(delta) {
+    const nodes = getActiveWeightNodes();
+    const nextIndex = clamp(state.metronome.activeNodeIndex + delta, 0, nodes.length - 1);
     selectWeightNode(nextIndex, true);
 }
 
@@ -1280,7 +1452,7 @@ function findHoveredWeightNode(worldX, worldY) {
     const pendulum = getMetronomePendulum();
     const hitRadius = 26;
 
-    for (const node of CONFIG.metronome.weightNodes) {
+    for (const node of getActiveWeightNodes()) {
         const pos = getWeightNodeWorldPos(pendulum, node.ratio);
         const dist = Math.hypot(worldX - pos.x, worldY - pos.y);
         if (dist <= hitRadius) {
@@ -1359,17 +1531,29 @@ function getActiveSolids() {
 
 function getActivePendulums() {
     const levelCfg = getActiveLevelConfig();
+    if (levelCfg.id === 2) {
+        return LEVEL_ATTIC_LAYOUT.level2Pendulums;
+    }
     const count = levelCfg.pendulumCount || 1;
     return LEVEL_ATTIC_LAYOUT.pendulums.slice(0, count);
 }
 
+function getActiveCuckooObstacles() {
+    return getActiveLevelConfig().id === 2
+        ? LEVEL_ATTIC_LAYOUT.level2CuckooObstacles
+        : LEVEL_ATTIC_LAYOUT.cuckooObstacles;
+}
+
 function resetLevelEntities() {
-    const defaultNode =
-        CONFIG.metronome.weightNodes[CONFIG.metronome.defaultNodeIndex] ||
-        CONFIG.metronome.weightNodes[1];
+    const nodes = getActiveWeightNodes();
+    const defaultNode = nodes[getDefaultWeightNodeIndex()] || nodes[0];
     const levelCfg = getActiveLevelConfig();
     const sourceSolids =
-        levelCfg.id === 1 ? LEVEL_ATTIC_LAYOUT.level1Solids : LEVEL_ATTIC_LAYOUT.solids;
+        levelCfg.id === 1
+            ? LEVEL_ATTIC_LAYOUT.level1Solids
+            : levelCfg.id === 2
+              ? LEVEL_ATTIC_LAYOUT.level2Solids
+              : LEVEL_ATTIC_LAYOUT.solids;
 
     state.levelSolids = sourceSolids.map((solid) => ({
         ...solid,
@@ -1398,8 +1582,10 @@ function resetLevelEntities() {
     state.player.vy = 0;
     state.player.facing = 1;
     state.player.onGround = true;
-    state.player.standingPlatformId = "mainFloorLeft";
-    state.player.surfaceFriction = levelCfg.frictionMode || "high";
+    const firstFloor = state.levelSolids.find((solid) => solid.type === "floor");
+    state.player.standingPlatformId = firstFloor ? firstFloor.id : null;
+    state.player.surfaceFriction =
+        (firstFloor && firstFloor.frictionMode) || levelCfg.frictionMode || "high";
     state.level1Objectives.learnedPendulum = false;
     state.level1Objectives.movedBothNodes = false;
     state.level1Objectives.syncedPlatforms = false;
@@ -1492,7 +1678,7 @@ function resolveCuckooObstacleCollisions(axis) {
 
     const player = state.player;
 
-    for (const obs of LEVEL_ATTIC_LAYOUT.cuckooObstacles) {
+    for (const obs of getActiveCuckooObstacles()) {
         const obsState = getCuckooObstacleState(obs, state.cuckooClockTime);
         if (!obsState.isBlocking) {
             continue;
@@ -2142,14 +2328,15 @@ function drawLevelPendulums(ctx, pendulums) {
         ctx.lineTo(bobX, bobY);
         ctx.stroke();
 
-        // Master metronome: slide track, two adjustable weight nodes & visible sliding weight
+        // Master metronome: slide track, adjustable weight nodes & visible sliding weight
         if (p.isMetronome) {
-            const fastNode = CONFIG.metronome.weightNodes[0];
-            const slowNode = CONFIG.metronome.weightNodes[1];
+            const nodes = getActiveWeightNodes();
+            const fastNode = nodes[0];
+            const slowNode = nodes[nodes.length - 1];
             const startPos = getWeightNodeWorldPos(p, fastNode.ratio);
             const endPos = getWeightNodeWorldPos(p, slowNode.ratio);
 
-            // Grooved brass slide rail between the two permitted nodes
+            // Grooved brass slide rail between permitted nodes
             ctx.strokeStyle = "rgba(255, 229, 158, 0.55)";
             ctx.lineWidth = 2.4;
             ctx.beginPath();
@@ -2157,7 +2344,7 @@ function drawLevelPendulums(ctx, pendulums) {
             ctx.lineTo(endPos.x, endPos.y);
             ctx.stroke();
 
-            for (const node of CONFIG.metronome.weightNodes) {
+            for (const node of nodes) {
                 const nodePos = getWeightNodeWorldPos(p, node.ratio);
                 const isActive = state.metronome.activeNodeIndex === node.id;
                 const isHovered = state.metronome.hoveredNodeIndex === node.id;
@@ -3010,11 +3197,50 @@ function drawLevelTutorialHints(ctx) {
     ctx.restore();
 }
 
+function drawLevel2RoomDividers(ctx) {
+    if (state.activeLevel !== 2) {
+        return;
+    }
+
+    const dividers = [
+        { x: 460, leftLabel: "HIGH FRICTION", rightLabel: "ZERO FRICTION" },
+        { x: 900, leftLabel: "ZERO FRICTION", rightLabel: "HIGH FRICTION" }
+    ];
+
+    ctx.save();
+    for (const div of dividers) {
+        ctx.strokeStyle = "rgba(182, 137, 66, 0.24)";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([8, 8]);
+        ctx.beginPath();
+        ctx.moveTo(div.x, 68);
+        ctx.lineTo(div.x, 652);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Subtle engraved zone tag near floor
+        ctx.fillStyle = "rgba(15, 11, 8, 0.78)";
+        ctx.strokeStyle = "rgba(182, 137, 66, 0.35)";
+        ctx.lineWidth = 1;
+        drawRoundedRectPath(ctx, div.x - 108, 624, 216, 20, 4);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = CONFIG.palette.ivory;
+        ctx.font = '600 10px Georgia, "Times New Roman", serif';
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(`${div.leftLabel}  |  ${div.rightLabel}`, div.x, 634);
+    }
+    ctx.restore();
+}
+
 function renderAtticLevel(ctx) {
     const { width, height, elapsedTime } = state;
     const { scale, offsetX, offsetY } = getWorldTransform(width, height);
     const activeSolids = getActiveSolids();
     const activePendulums = getActivePendulums();
+    const activeCuckoos = getActiveCuckooObstacles();
 
     // Fill outer letterbox areas seamlessly with dark attic timber
     ctx.fillStyle = "#0b0806";
@@ -3025,11 +3251,12 @@ function renderAtticLevel(ctx) {
     ctx.scale(scale, scale);
 
     drawAtticRoomBackground(ctx, elapsedTime);
+    drawLevel2RoomDividers(ctx);
     drawLevelGears(ctx, state.levelGears);
     drawLevelRopes(ctx, LEVEL_ATTIC_LAYOUT.ropes, elapsedTime);
     drawLevelAntiqueClocks(ctx, LEVEL_ATTIC_LAYOUT.clocks, elapsedTime);
     drawMovingPlatformTracks(ctx, activeSolids);
-    drawCuckooObstacles(ctx, LEVEL_ATTIC_LAYOUT.cuckooObstacles);
+    drawCuckooObstacles(ctx, activeCuckoos);
     drawLevelPendulums(ctx, activePendulums);
     drawLevelWallsAndFloor(ctx, activeSolids);
     drawWoodenPlatforms(ctx, activeSolids);
@@ -3358,18 +3585,29 @@ function triggerLevelSuccess() {
     playTone(783.99, 0.24, "sine", 0.09, 0.2);
 
     const isLevel1 = state.activeLevel === 1;
-    const eyebrow = isLevel1 ? "LEVEL 1 VICTORY" : "CHAPTER COMPLETE";
+    const isLevel2 = state.activeLevel === 2;
+    const eyebrow = isLevel1
+        ? "LEVEL 1 VICTORY"
+        : isLevel2
+          ? "LEVEL 2 VICTORY"
+          : "CHAPTER COMPLETE";
     const title = isLevel1
         ? "THE CLOCKMAKER'S ATTIC COMPLETE"
-        : "Success!";
+        : isLevel2
+          ? "THE UNSYNCHRONIZED CLOCKWORK COMPLETE"
+          : "Success!";
     const message = isLevel1
         ? "All 5 Level 1 objectives completed! You mastered pendulum timing, moving platforms, and friction control."
-        : "You navigated the clockmaker's attic and reached the Exit Door.";
+        : isLevel2
+          ? "You conquered the 3-node metronome, unsynchronized pendulums, mixed friction chambers, and cuckoo weights!"
+          : "You navigated the clockmaker's attic and reached the Exit Door.";
 
     showHudStatusBanner(
         isLevel1
             ? "LEVEL 1 VICTORY! All objectives completed."
-            : "SUCCESS! You reached the attic exit door.",
+            : isLevel2
+              ? "LEVEL 2 VICTORY! The Unsynchronized Clockwork mastered."
+              : "SUCCESS! You reached the attic exit door.",
         "success",
         0
     );
@@ -3442,12 +3680,13 @@ function restartLevel() {
 }
 
 function updateMetronome(dt) {
+    const nodes = getActiveWeightNodes();
     if (state.metronome.isDragging) {
         state.metronome.weightRatio = clampWeightRatio(state.metronome.weightRatio);
     } else {
         const targetNode =
-            CONFIG.metronome.weightNodes[state.metronome.activeNodeIndex] ||
-            CONFIG.metronome.weightNodes[1];
+            nodes[state.metronome.activeNodeIndex] ||
+            nodes[getDefaultWeightNodeIndex()];
 
         const ratioStep = Math.min(1, dt * 10);
         const nextRatio =
@@ -3479,7 +3718,7 @@ function updateCuckooObstacles(dt) {
         state.cuckooBlockCooldown = Math.max(0, state.cuckooBlockCooldown - dt);
     }
 
-    for (const obs of LEVEL_ATTIC_LAYOUT.cuckooObstacles) {
+    for (const obs of getActiveCuckooObstacles()) {
         const obsState = getCuckooObstacleState(obs, state.cuckooClockTime);
         const prevPhase = state.cuckooLastPhases[obs.id];
         if (prevPhase && prevPhase !== obsState.phase && obsState.phase === "warning") {
@@ -3747,15 +3986,30 @@ function handleKeyDown(event) {
             return;
         }
 
-        if ((event.key === "1" || event.key === "ArrowUp" || event.key === "w" || event.key === "W") && !event.repeat) {
-            event.preventDefault();
+        if ((event.key === "1") && !event.repeat) {
             selectWeightNode(0);
             return;
         }
 
-        if ((event.key === "2" || event.key === "ArrowDown" || event.key === "s" || event.key === "S") && !event.repeat) {
-            event.preventDefault();
+        if ((event.key === "2") && !event.repeat) {
             selectWeightNode(1);
+            return;
+        }
+
+        if ((event.key === "3") && !event.repeat) {
+            selectWeightNode(2);
+            return;
+        }
+
+        if ((event.key === "ArrowUp" || event.key === "w" || event.key === "W") && !event.repeat) {
+            event.preventDefault();
+            stepWeightNode(-1);
+            return;
+        }
+
+        if ((event.key === "ArrowDown" || event.key === "s" || event.key === "S") && !event.repeat) {
+            event.preventDefault();
+            stepWeightNode(1);
             return;
         }
 
