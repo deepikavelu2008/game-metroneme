@@ -11,6 +11,7 @@ const CONFIG = {
     maxDeltaSeconds: 0.05,
     maxDpr: 2,
     dustCount: 42,
+    progressStorageKey: "cuckoo_metronome_progress_v1",
     metronome: {
         defaultNodeIndex: 1,
         minRatio: 0.36,
@@ -35,7 +36,121 @@ const CONFIG = {
                 bpm: 72
             }
         ],
-        level2DefaultNodeIndex: 1,
+        level2DefaultNodeIndex: 0,
+        mechanismOrder: ["mechA", "mechB", "mechC"],
+        mechanismDefs: {
+            mechA: {
+                id: "mechA",
+                shortCode: "A",
+                label: "Mech A · Bridge",
+                accent: "#e5be73",
+                accentGlow: "rgba(229, 190, 115, 0.5)",
+                defaultNodeIndex: 0,
+                nodes: [
+                    {
+                        id: 0,
+                        key: "upper",
+                        label: "Upper",
+                        shortLabel: "A · UPPER (FAST)",
+                        tag: "1",
+                        ratio: 0.3,
+                        bpm: 116
+                    },
+                    {
+                        id: 1,
+                        key: "middle",
+                        label: "Middle",
+                        shortLabel: "A · MID (STEADY)",
+                        tag: "2",
+                        ratio: 0.54,
+                        bpm: 88
+                    },
+                    {
+                        id: 2,
+                        key: "lower",
+                        label: "Lower",
+                        shortLabel: "A · LOWER (SLOW)",
+                        tag: "3",
+                        ratio: 0.78,
+                        bpm: 64
+                    }
+                ]
+            },
+            mechB: {
+                id: "mechB",
+                shortCode: "B",
+                label: "Mech B · Lift",
+                accent: "#7fd1c9",
+                accentGlow: "rgba(127, 209, 201, 0.5)",
+                defaultNodeIndex: 0,
+                nodes: [
+                    {
+                        id: 0,
+                        key: "upper",
+                        label: "Upper",
+                        shortLabel: "B · UPPER (FAST)",
+                        tag: "1",
+                        ratio: 0.3,
+                        bpm: 126
+                    },
+                    {
+                        id: 1,
+                        key: "middle",
+                        label: "Middle",
+                        shortLabel: "B · MID (STEADY)",
+                        tag: "2",
+                        ratio: 0.54,
+                        bpm: 86
+                    },
+                    {
+                        id: 2,
+                        key: "lower",
+                        label: "Lower",
+                        shortLabel: "B · LOWER (SLOW)",
+                        tag: "3",
+                        ratio: 0.78,
+                        bpm: 58
+                    }
+                ]
+            },
+            mechC: {
+                id: "mechC",
+                shortCode: "C",
+                label: "Mech C · Exit",
+                accent: "#e59b73",
+                accentGlow: "rgba(229, 155, 115, 0.5)",
+                defaultNodeIndex: 0,
+                nodes: [
+                    {
+                        id: 0,
+                        key: "upper",
+                        label: "Upper",
+                        shortLabel: "C · UPPER (FAST)",
+                        tag: "1",
+                        ratio: 0.32,
+                        bpm: 108
+                    },
+                    {
+                        id: 1,
+                        key: "middle",
+                        label: "Middle",
+                        shortLabel: "C · MID (STEADY)",
+                        tag: "2",
+                        ratio: 0.55,
+                        bpm: 80
+                    },
+                    {
+                        id: 2,
+                        key: "lower",
+                        label: "Lower",
+                        shortLabel: "C · LOWER (SLOW)",
+                        tag: "3",
+                        ratio: 0.78,
+                        bpm: 54
+                    }
+                ]
+            }
+        },
         level2WeightNodes: [
             {
                 id: 0,
@@ -111,30 +226,6 @@ const CONFIG = {
             cuckooObstaclesActive: true,
             showTutorialHints: false,
             bpm: 90,
-            unlocked: true
-        },
-        3: {
-            id: 3,
-            title: "BELFRY GEARWORKS",
-            objective: "Reach the Exit Door",
-            frictionMode: "high",
-            hasMixedFrictionSections: false,
-            pendulumCount: 2,
-            cuckooObstaclesActive: true,
-            showTutorialHints: false,
-            bpm: 112,
-            unlocked: false
-        },
-        4: {
-            id: 4,
-            title: "MIDNIGHT CUCKOO",
-            objective: "Reach the Exit Door",
-            frictionMode: "zero",
-            hasMixedFrictionSections: false,
-            pendulumCount: 2,
-            cuckooObstaclesActive: true,
-            showTutorialHints: false,
-            bpm: 128,
             unlocked: false
         }
     },
@@ -195,6 +286,7 @@ const LEVEL_ATTIC_LAYOUT = {
     pendulums: [
         {
             id: "pendulumMain",
+            mechanismId: "mechA",
             isMetronome: true,
             pivotX: 522,
             pivotY: 68,
@@ -205,6 +297,7 @@ const LEVEL_ATTIC_LAYOUT = {
         },
         {
             id: "pendulumRight",
+            mechanismId: "mechA",
             isMetronome: false,
             pivotX: 936,
             pivotY: 68,
@@ -261,6 +354,7 @@ const LEVEL_ATTIC_LAYOUT = {
     level2Pendulums: [
         {
             id: "l2PendulumMain",
+            mechanismId: "mechA",
             isMetronome: true,
             pivotX: 460,
             pivotY: 68,
@@ -272,25 +366,27 @@ const LEVEL_ATTIC_LAYOUT = {
         },
         {
             id: "l2PendulumMidRight",
-            isMetronome: false,
+            mechanismId: "mechB",
+            isMetronome: true,
             pivotX: 750,
             pivotY: 68,
             length: 212,
             bobRadius: 20,
             maxAngle: 0.32,
             phaseOffset: Math.PI * 0.65,
-            speedScale: 1.18
+            speedScale: 1.0
         },
         {
             id: "l2PendulumUpperRight",
-            isMetronome: false,
+            mechanismId: "mechC",
+            isMetronome: true,
             pivotX: 966,
             pivotY: 68,
             length: 168,
             bobRadius: 18,
             maxAngle: 0.3,
             phaseOffset: Math.PI * 1.35,
-            speedScale: 0.88
+            speedScale: 1.0
         }
     ],
     level2Solids: [
@@ -307,6 +403,7 @@ const LEVEL_ATTIC_LAYOUT = {
             id: "l2MoveBridge1",
             type: "platform",
             frictionMode: "high",
+            mechanismId: "mechA",
             isMoving: true,
             baseX: 356,
             baseY: 486,
@@ -325,6 +422,7 @@ const LEVEL_ATTIC_LAYOUT = {
             id: "l2MoveVertMid",
             type: "platform",
             frictionMode: "zero",
+            mechanismId: "mechB",
             isMoving: true,
             baseX: 782,
             baseY: 392,
@@ -458,9 +556,13 @@ const state = {
     levelOutcome: null,
     statusBannerTimer: 0,
     lastFrictionKey: "",
+    frictionPulseTimer: 0,
+    seenFrictionModes: { high: false, zero: false },
     soundEnabled: true,
     audioCtx: null,
     pendulumPhase: 0,
+    activeMechanismId: "mechA",
+    mechanisms: {},
     cuckooClockTime: 0,
     cuckooBlockCooldown: 0,
     cuckooLastPhases: {},
@@ -471,6 +573,8 @@ const state = {
         weightRatio: 0.74,
         currentBpm: 72,
         isDragging: false,
+        draggingMechId: null,
+        hoveredMechId: null,
         hoveredNodeIndex: -1,
         hoveredWeight: false,
         interactionFlash: 0,
@@ -487,6 +591,10 @@ const state = {
     levelGears: [],
     levelSolids: [],
     landingPuffs: [],
+    progress: {
+        unlockedLevels: { 1: true, 2: false },
+        completedLevels: { 1: false, 2: false }
+    },
     level1Objectives: {
         learnedPendulum: false,
         movedBothNodes: false,
@@ -535,6 +643,7 @@ const state = {
         btnHudSound: null,
         btnPause: null,
         btnRestart: null,
+        btnMechSelect: null,
         btnWeightNode: null,
         btnResume: null,
         btnNextLevel: null,
@@ -560,7 +669,8 @@ const state = {
         hudModalTitle: null,
         hudModalMessage: null,
         levelFeedback: null,
-        levelCards: []
+        levelCards: [],
+        levelActionButtons: []
     }
 };
 
@@ -1226,50 +1336,113 @@ function clearInputKeys() {
     state.keys.jumpQueued = false;
 }
 
-function getActiveWeightNodes() {
-    return state.activeLevel === 2
-        ? CONFIG.metronome.level2WeightNodes
-        : CONFIG.metronome.weightNodes;
+function getMechanismDef(mechId = state.activeMechanismId) {
+    if (state.activeLevel !== 2) {
+        return {
+            id: "mechA",
+            shortCode: "A",
+            label: "Master Metronome",
+            accent: "#e5be73",
+            accentGlow: "rgba(229, 190, 115, 0.48)",
+            defaultNodeIndex: CONFIG.metronome.defaultNodeIndex,
+            nodes: CONFIG.metronome.weightNodes
+        };
+    }
+    return CONFIG.metronome.mechanismDefs[mechId] || CONFIG.metronome.mechanismDefs.mechA;
 }
 
-function getDefaultWeightNodeIndex() {
-    return state.activeLevel === 2
-        ? CONFIG.metronome.level2DefaultNodeIndex
-        : CONFIG.metronome.defaultNodeIndex;
+function getMechanismState(mechId = state.activeMechanismId) {
+    const resolvedId = state.activeLevel === 2 ? mechId || "mechA" : "mechA";
+    if (state.mechanisms && state.mechanisms[resolvedId]) {
+        return state.mechanisms[resolvedId];
+    }
+    const def = getMechanismDef(resolvedId);
+    const defaultNode = def.nodes[def.defaultNodeIndex] || def.nodes[0];
+    return {
+        id: resolvedId,
+        phase: state.pendulumPhase || 0,
+        activeNodeIndex: defaultNode.id,
+        weightRatio: defaultNode.ratio,
+        currentBpm: defaultNode.bpm,
+        repositioned: false,
+        interactionFlash: 0
+    };
 }
 
-function getActiveWeightBounds() {
-    const nodes = getActiveWeightNodes();
+function syncActiveMetronomeMirrors() {
+    const mech = getMechanismState(state.activeMechanismId);
+    state.metronome.activeNodeIndex = mech.activeNodeIndex;
+    state.metronome.weightRatio = mech.weightRatio;
+    state.metronome.currentBpm = mech.currentBpm;
+}
+
+function getRepositionedMechanismCount() {
+    if (state.activeLevel !== 2) {
+        return 0;
+    }
+    let count = 0;
+    for (const mechId of CONFIG.metronome.mechanismOrder) {
+        if (state.mechanisms[mechId] && state.mechanisms[mechId].repositioned) {
+            count += 1;
+        }
+    }
+    return count;
+}
+
+function getActiveWeightNodes(mechId = state.activeMechanismId) {
+    return getMechanismDef(mechId).nodes;
+}
+
+function getDefaultWeightNodeIndex(mechId = state.activeMechanismId) {
+    return getMechanismDef(mechId).defaultNodeIndex;
+}
+
+function getActiveWeightBounds(mechId = state.activeMechanismId) {
+    const nodes = getActiveWeightNodes(mechId);
     return {
         minRatio: nodes[0].ratio,
         maxRatio: nodes[nodes.length - 1].ratio
     };
 }
 
-function clampWeightRatio(ratio) {
-    const { minRatio, maxRatio } = getActiveWeightBounds();
-    const nodes = getActiveWeightNodes();
+function clampWeightRatio(ratio, mechId = state.activeMechanismId) {
+    const { minRatio, maxRatio } = getActiveWeightBounds(mechId);
+    const nodes = getActiveWeightNodes(mechId);
     if (!Number.isFinite(ratio)) {
-        return nodes[getDefaultWeightNodeIndex()].ratio;
+        return nodes[getDefaultWeightNodeIndex(mechId)].ratio;
     }
     return clamp(ratio, minRatio, maxRatio);
 }
 
-function getMetronomePendulum() {
+function getMetronomePendulum(mechId = state.activeMechanismId) {
     const pendulums = getActivePendulums();
+    if (state.activeLevel === 2) {
+        return (
+            pendulums.find((p) => p.mechanismId === mechId) ||
+            pendulums.find((p) => p.isMetronome) ||
+            pendulums[0]
+        );
+    }
     return pendulums.find((p) => p.isMetronome) || pendulums[0];
 }
 
-function getPendulumAngle(pendulum) {
-    if (!Number.isFinite(state.pendulumPhase)) {
-        state.pendulumPhase = 0;
+function getPendulumPhase(pendulum) {
+    if (state.activeLevel === 2 && pendulum && pendulum.mechanismId) {
+        const mech = getMechanismState(pendulum.mechanismId);
+        return Number.isFinite(mech.phase) ? mech.phase : 0;
     }
+    return Number.isFinite(state.pendulumPhase) ? state.pendulumPhase : 0;
+}
+
+function getPendulumAngle(pendulum) {
+    const basePhase = getPendulumPhase(pendulum);
     const speedScale = pendulum.speedScale || 1;
-    return Math.sin(state.pendulumPhase * speedScale + pendulum.phaseOffset) * pendulum.maxAngle;
+    return Math.sin(basePhase * speedScale + pendulum.phaseOffset) * pendulum.maxAngle;
 }
 
 function getWeightNodeWorldPos(pendulum, ratio) {
-    const safeRatio = clampWeightRatio(ratio);
+    const mechId = pendulum.mechanismId || state.activeMechanismId;
+    const safeRatio = clampWeightRatio(ratio, mechId);
     const angle = getPendulumAngle(pendulum);
     const dist = pendulum.length * safeRatio;
     return {
@@ -1279,8 +1452,8 @@ function getWeightNodeWorldPos(pendulum, ratio) {
     };
 }
 
-function nearestWeightNode(ratio) {
-    const nodes = getActiveWeightNodes();
+function nearestWeightNode(ratio, mechId = state.activeMechanismId) {
+    const nodes = getActiveWeightNodes(mechId);
     let bestNode = nodes[0];
     let bestDist = Infinity;
     for (const node of nodes) {
@@ -1293,32 +1466,36 @@ function nearestWeightNode(ratio) {
     return bestNode.id;
 }
 
-function projectPointerToRodRatio(worldX, worldY) {
-    const pendulum = getMetronomePendulum();
+function projectPointerToRodRatio(worldX, worldY, mechId = state.activeMechanismId) {
+    const pendulum = getMetronomePendulum(mechId);
     const angle = getPendulumAngle(pendulum);
     const dirX = Math.sin(angle);
     const dirY = Math.cos(angle);
     const dx = worldX - pendulum.pivotX;
     const dy = worldY - pendulum.pivotY;
     const projectedDist = dx * dirX + dy * dirY;
-    return clampWeightRatio(projectedDist / pendulum.length);
+    return clampWeightRatio(projectedDist / pendulum.length, mechId);
 }
 
-function isPointOnMetronomeWeight(worldX, worldY) {
-    const pendulum = getMetronomePendulum();
-    const weightPos = getWeightNodeWorldPos(pendulum, state.metronome.weightRatio);
+function isPointOnMetronomeWeight(worldX, worldY, mechId = state.activeMechanismId) {
+    const pendulum = getMetronomePendulum(mechId);
+    const mech = getMechanismState(mechId);
+    const weightPos = getWeightNodeWorldPos(pendulum, mech.weightRatio);
     return Math.hypot(worldX - weightPos.x, worldY - weightPos.y) <= 26;
 }
 
-function spawnSnapFeedback(pendulum, node) {
+function spawnSnapFeedback(pendulum, node, mechDef = getMechanismDef(pendulum.mechanismId)) {
     const pos = getWeightNodeWorldPos(pendulum, node.ratio);
     state.metronome.snapEffects.push({
         x: pos.x,
         y: pos.y,
-        text: `${node.bpm} BPM`,
+        text: `${mechDef.shortCode}: ${node.bpm} BPM`,
+        color: mechDef.accent,
         life: 0,
         maxLife: 0.65
     });
+    const mech = getMechanismState(mechDef.id);
+    mech.interactionFlash = 1;
     state.metronome.interactionFlash = 1;
     state.metronome.tempoPulseTimer = 0.35;
 }
@@ -1330,6 +1507,11 @@ function updateSnapEffects(dt) {
             state.metronome.interactionFlash - dt * 2.4
         );
     }
+    for (const mech of Object.values(state.mechanisms)) {
+        if (mech.interactionFlash > 0) {
+            mech.interactionFlash = Math.max(0, mech.interactionFlash - dt * 2.4);
+        }
+    }
     if (state.metronome.tempoPulseTimer > 0) {
         state.metronome.tempoPulseTimer = Math.max(
             0,
@@ -1337,6 +1519,12 @@ function updateSnapEffects(dt) {
         );
         if (state.metronome.tempoPulseTimer === 0 && state.ui.hudLevelBpm) {
             state.ui.hudLevelBpm.classList.remove("is-tempo-changed");
+        }
+    }
+    if (state.frictionPulseTimer > 0) {
+        state.frictionPulseTimer = Math.max(0, state.frictionPulseTimer - dt);
+        if (state.frictionPulseTimer === 0 && state.ui.hudFriction) {
+            state.ui.hudFriction.classList.remove("is-friction-changed");
         }
     }
 
@@ -1349,9 +1537,9 @@ function updateSnapEffects(dt) {
     }
 }
 
-function computeBpmFromWeightRatio(ratio) {
-    const safeRatio = clampWeightRatio(ratio);
-    const nodes = getActiveWeightNodes();
+function computeBpmFromWeightRatio(ratio, mechId = state.activeMechanismId) {
+    const safeRatio = clampWeightRatio(ratio, mechId);
+    const nodes = getActiveWeightNodes(mechId);
     const fastNode = nodes[0];
     const slowNode = nodes[nodes.length - 1];
     const t = clamp(
@@ -1363,9 +1551,16 @@ function computeBpmFromWeightRatio(ratio) {
 }
 
 function updateWeightNodeUI() {
-    const nodes = getActiveWeightNodes();
-    const node = nodes[state.metronome.activeNodeIndex] || nodes[getDefaultWeightNodeIndex()];
+    const mechDef = getMechanismDef(state.activeMechanismId);
+    const mech = getMechanismState(state.activeMechanismId);
+    const nodes = mechDef.nodes;
+    const node = nodes[mech.activeNodeIndex] || nodes[mechDef.defaultNodeIndex];
 
+    if (state.ui.btnMechSelect) {
+        state.ui.btnMechSelect.hidden = state.activeLevel !== 2;
+        state.ui.btnMechSelect.textContent = `Mech: ${mechDef.shortCode}`;
+        state.ui.btnMechSelect.style.borderColor = mechDef.accent;
+    }
     if (state.ui.btnWeightNode) {
         state.ui.btnWeightNode.textContent = `Weight: ${node.label}`;
     }
@@ -1374,18 +1569,75 @@ function updateWeightNodeUI() {
     }
 }
 
-function selectWeightNode(nodeIndex, announce = true) {
+function selectMechanism(mechId, announce = true) {
+    if (state.activeLevel !== 2 || !CONFIG.metronome.mechanismDefs[mechId]) {
+        return;
+    }
+
+    const changed = state.activeMechanismId !== mechId;
+    state.activeMechanismId = mechId;
+    syncActiveMetronomeMirrors();
+    updateWeightNodeUI();
+
+    const mechDef = getMechanismDef(mechId);
+    const mech = getMechanismState(mechId);
+
+    if (changed) {
+        mech.interactionFlash = 1;
+        state.metronome.tempoPulseTimer = 0.35;
+        playTone(mechId === "mechA" ? 520 : mechId === "mechB" ? 640 : 760, 0.05, "triangle", 0.04);
+        if (state.ui.hudLevelBpm) {
+            state.ui.hudLevelBpm.classList.add("is-tempo-changed");
+        }
+        if (announce && state.currentScreen === "level" && state.levelOutcome === null) {
+            showHudStatusBanner(
+                `Selected ${mechDef.label} (${Math.round(mech.currentBpm)} BPM)`,
+                "info",
+                1.8
+            );
+        }
+    }
+
+    if (document.activeElement && typeof document.activeElement.blur === "function") {
+        document.activeElement.blur();
+    }
+}
+
+function cycleMechanism() {
+    if (state.activeLevel !== 2) {
+        return;
+    }
+    const order = CONFIG.metronome.mechanismOrder;
+    const idx = order.indexOf(state.activeMechanismId);
+    const nextId = order[(idx + 1) % order.length];
+    selectMechanism(nextId, true);
+}
+
+function selectWeightNode(nodeIndex, announce = true, mechId = state.activeMechanismId) {
     if (!Number.isInteger(nodeIndex)) {
         return;
     }
-    const nodes = getActiveWeightNodes();
-    const node = nodes[nodeIndex];
+    const targetMechId = state.activeLevel === 2 ? mechId || state.activeMechanismId : "mechA";
+    const mechDef = getMechanismDef(targetMechId);
+    const mech = getMechanismState(targetMechId);
+    const node = mechDef.nodes[nodeIndex];
     if (!node) {
         return;
     }
 
-    const changed = state.metronome.activeNodeIndex !== node.id;
-    state.metronome.activeNodeIndex = node.id;
+    if (state.activeLevel === 2 && state.activeMechanismId !== targetMechId) {
+        state.activeMechanismId = targetMechId;
+    }
+
+    const changed = mech.activeNodeIndex !== node.id;
+    mech.activeNodeIndex = node.id;
+    if (node.id !== mechDef.defaultNodeIndex) {
+        mech.repositioned = true;
+    }
+    if (state.activeLevel !== 2) {
+        state.metronome.activeNodeIndex = node.id;
+    }
+    syncActiveMetronomeMirrors();
     updateWeightNodeUI();
 
     if (state.currentScreen === "level" && state.activeLevel === 1 && state.levelOutcome === null) {
@@ -1398,8 +1650,8 @@ function selectWeightNode(nodeIndex, announce = true) {
         updateLevel1ObjectivesUI();
     }
 
-    const pendulum = getMetronomePendulum();
-    spawnSnapFeedback(pendulum, node);
+    const pendulum = getMetronomePendulum(targetMechId);
+    spawnSnapFeedback(pendulum, node, mechDef);
     playTone(node.id === 0 ? 740 : node.id === 1 ? 610 : 490, 0.06, "triangle", 0.05);
 
     if (changed && state.ui.hudLevelBpm) {
@@ -1407,8 +1659,9 @@ function selectWeightNode(nodeIndex, announce = true) {
     }
 
     if (announce && state.currentScreen === "level" && state.levelOutcome === null) {
+        const prefix = state.activeLevel === 2 ? `${mechDef.label}: ` : "Weight ";
         showHudStatusBanner(
-            `Weight locked at ${node.label} Node (${node.bpm} BPM)`,
+            `${prefix}locked at ${node.label} Node (${node.bpm} BPM)`,
             "info",
             2.0
         );
@@ -1420,15 +1673,17 @@ function selectWeightNode(nodeIndex, announce = true) {
 }
 
 function toggleWeightNode() {
-    const nodes = getActiveWeightNodes();
-    const nextIndex = (state.metronome.activeNodeIndex + 1) % nodes.length;
-    selectWeightNode(nextIndex, true);
+    const nodes = getActiveWeightNodes(state.activeMechanismId);
+    const mech = getMechanismState(state.activeMechanismId);
+    const nextIndex = (mech.activeNodeIndex + 1) % nodes.length;
+    selectWeightNode(nextIndex, true, state.activeMechanismId);
 }
 
 function stepWeightNode(delta) {
-    const nodes = getActiveWeightNodes();
-    const nextIndex = clamp(state.metronome.activeNodeIndex + delta, 0, nodes.length - 1);
-    selectWeightNode(nextIndex, true);
+    const nodes = getActiveWeightNodes(state.activeMechanismId);
+    const mech = getMechanismState(state.activeMechanismId);
+    const nextIndex = clamp(mech.activeNodeIndex + delta, 0, nodes.length - 1);
+    selectWeightNode(nextIndex, true, state.activeMechanismId);
 }
 
 function screenToWorld(clientX, clientY) {
@@ -1448,18 +1703,34 @@ function screenToWorld(clientX, clientY) {
     };
 }
 
-function findHoveredWeightNode(worldX, worldY) {
-    const pendulum = getMetronomePendulum();
+function findHoveredMechanismAndNode(worldX, worldY) {
     const hitRadius = 26;
+    for (const p of getActivePendulums()) {
+        if (!p.isMetronome) {
+            continue;
+        }
+        const mechId = p.mechanismId || "mechA";
+        const mech = getMechanismState(mechId);
+        const nodes = getActiveWeightNodes(mechId);
 
-    for (const node of getActiveWeightNodes()) {
-        const pos = getWeightNodeWorldPos(pendulum, node.ratio);
-        const dist = Math.hypot(worldX - pos.x, worldY - pos.y);
-        if (dist <= hitRadius) {
-            return node.id;
+        for (const node of nodes) {
+            const pos = getWeightNodeWorldPos(p, node.ratio);
+            if (Math.hypot(worldX - pos.x, worldY - pos.y) <= hitRadius) {
+                return { mechId, nodeIndex: node.id, onWeight: false };
+            }
+        }
+
+        const weightPos = getWeightNodeWorldPos(p, mech.weightRatio);
+        if (Math.hypot(worldX - weightPos.x, worldY - weightPos.y) <= hitRadius) {
+            return { mechId, nodeIndex: -1, onWeight: true };
         }
     }
-    return -1;
+
+    return { mechId: null, nodeIndex: -1, onWeight: false };
+}
+
+function findHoveredWeightNode(worldX, worldY) {
+    return findHoveredMechanismAndNode(worldX, worldY).nodeIndex;
 }
 
 function applyRoomFrictionProfile(frictionMode) {
@@ -1545,8 +1816,6 @@ function getActiveCuckooObstacles() {
 }
 
 function resetLevelEntities() {
-    const nodes = getActiveWeightNodes();
-    const defaultNode = nodes[getDefaultWeightNodeIndex()] || nodes[0];
     const levelCfg = getActiveLevelConfig();
     const sourceSolids =
         levelCfg.id === 1
@@ -1566,10 +1835,29 @@ function resetLevelEntities() {
     state.cuckooClockTime = 0;
     state.cuckooBlockCooldown = 0;
     state.cuckooLastPhases = {};
-    state.metronome.activeNodeIndex = defaultNode.id;
-    state.metronome.weightRatio = clampWeightRatio(defaultNode.ratio);
-    state.metronome.currentBpm = defaultNode.bpm;
+    state.frictionPulseTimer = 0;
+    state.activeMechanismId = "mechA";
+    state.mechanisms = {};
+
+    const mechIds = levelCfg.id === 2 ? CONFIG.metronome.mechanismOrder : ["mechA"];
+    for (const mechId of mechIds) {
+        const def = getMechanismDef(mechId);
+        const defaultNode = def.nodes[def.defaultNodeIndex] || def.nodes[0];
+        state.mechanisms[mechId] = {
+            id: mechId,
+            phase: 0,
+            activeNodeIndex: defaultNode.id,
+            weightRatio: clampWeightRatio(defaultNode.ratio, mechId),
+            currentBpm: defaultNode.bpm,
+            repositioned: false,
+            interactionFlash: 0
+        };
+    }
+
+    syncActiveMetronomeMirrors();
     state.metronome.isDragging = false;
+    state.metronome.draggingMechId = null;
+    state.metronome.hoveredMechId = null;
     state.metronome.hoveredNodeIndex = -1;
     state.metronome.hoveredWeight = false;
     state.metronome.interactionFlash = 0;
@@ -1586,6 +1874,11 @@ function resetLevelEntities() {
     state.player.standingPlatformId = firstFloor ? firstFloor.id : null;
     state.player.surfaceFriction =
         (firstFloor && firstFloor.frictionMode) || levelCfg.frictionMode || "high";
+    state.seenFrictionModes = {
+        high: state.player.surfaceFriction === "high",
+        zero: state.player.surfaceFriction === "zero"
+    };
+    state.lastFrictionKey = state.player.surfaceFriction;
     state.level1Objectives.learnedPendulum = false;
     state.level1Objectives.movedBothNodes = false;
     state.level1Objectives.syncedPlatforms = false;
@@ -1602,6 +1895,9 @@ function resetLevelEntities() {
     state.player.squashY = 1;
     if (state.ui.hudLevelBpm) {
         state.ui.hudLevelBpm.classList.remove("is-tempo-changed");
+    }
+    if (state.ui.hudFriction) {
+        state.ui.hudFriction.classList.remove("is-friction-changed");
     }
     if (state.canvas) {
         state.canvas.classList.remove("is-pointer", "is-grabbing");
@@ -1749,7 +2045,11 @@ function updateMovingPlatforms() {
             continue;
         }
 
-        const wave = Math.sin(state.pendulumPhase + (solid.phaseOffset || 0));
+        const drivePhase =
+            state.activeLevel === 2 && solid.mechanismId
+                ? getMechanismState(solid.mechanismId).phase
+                : state.pendulumPhase;
+        const wave = Math.sin(drivePhase + (solid.phaseOffset || 0));
         const nextX = solid.baseX + wave * (solid.ampX || 0);
         const nextY = solid.baseY + wave * (solid.ampY || 0);
         solid.dx = nextX - solid.x;
@@ -1766,7 +2066,7 @@ function updateMovingPlatforms() {
     }
 }
 
-function spawnLandingPuffs(x, y, count = 6) {
+function spawnLandingPuffs(x, y, count = 6, rgb = "235, 206, 152") {
     for (let i = 0; i < count; i += 1) {
         const side = i % 2 === 0 ? -1 : 1;
         state.landingPuffs.push({
@@ -1775,9 +2075,46 @@ function spawnLandingPuffs(x, y, count = 6) {
             vx: side * randomRange(28, 76),
             vy: randomRange(-36, -12),
             radius: randomRange(2.5, 4.5),
+            rgb,
             life: 0,
             maxLife: randomRange(0.24, 0.38)
         });
+    }
+}
+
+function handleSurfaceFrictionTransition(prevSurface, nextSurface) {
+    if (!nextSurface || prevSurface === nextSurface) {
+        return;
+    }
+
+    const levelCfg = getActiveLevelConfig();
+    if (!levelCfg.hasMixedFrictionSections) {
+        return;
+    }
+
+    const player = state.player;
+    const isZero = nextSurface === "zero";
+    spawnLandingPuffs(
+        player.x + player.w * 0.5,
+        player.y + player.h,
+        8,
+        isZero ? "140, 214, 248" : "229, 178, 102"
+    );
+    state.frictionPulseTimer = 0.55;
+    if (state.ui.hudFriction) {
+        state.ui.hudFriction.classList.add("is-friction-changed");
+    }
+    playTone(isZero ? 520 : 210, 0.055, "sine", 0.032);
+
+    if (!state.seenFrictionModes[nextSurface]) {
+        state.seenFrictionModes[nextSurface] = true;
+        showHudStatusBanner(
+            isZero
+                ? "Entered ZERO-FRICTION surface — momentum keeps gliding!"
+                : "Entered HIGH-FRICTION surface — braking restored!",
+            "info",
+            2.1
+        );
     }
 }
 
@@ -1798,6 +2135,7 @@ function updateLandingPuffs(dt) {
 function updatePlayer(dt) {
     const player = state.player;
     const wasOnGround = player.onGround;
+    const prevSurfaceFriction = player.surfaceFriction;
     const moveDir = (state.keys.right ? 1 : 0) - (state.keys.left ? 1 : 0);
 
     // Horizontal acceleration and deceleration using active surface friction
@@ -1860,6 +2198,10 @@ function updatePlayer(dt) {
 
     if (!player.onGround && player.vy >= 0) {
         player.onGround = detectGround(player);
+    }
+
+    if (player.onGround && player.surfaceFriction !== prevSurfaceFriction) {
+        handleSurfaceFrictionTransition(prevSurfaceFriction, player.surfaceFriction);
     }
 
     // Landing detection
@@ -2248,20 +2590,27 @@ function drawLevelPendulums(ctx, pendulums) {
     ctx.save();
 
     for (const p of pendulums) {
+        const mechId = p.mechanismId || "mechA";
+        const mechDef = getMechanismDef(mechId);
+        const mech = getMechanismState(mechId);
+        const isSelectedMech =
+            state.activeLevel === 2 && p.isMetronome && state.activeMechanismId === mechId;
+        const accentColor = p.isMetronome ? mechDef.accent : CONFIG.palette.brassLight;
+
         const angle = getPendulumAngle(p);
         const bobX = p.pivotX + Math.sin(angle) * p.length;
         const bobY = p.pivotY + Math.cos(angle) * p.length;
 
         // Fixed pivot ceiling mounting plate & axle
         ctx.fillStyle = "#2b1d13";
-        ctx.strokeStyle = "rgba(229, 190, 115, 0.55)";
-        ctx.lineWidth = 1.4;
+        ctx.strokeStyle = isSelectedMech ? accentColor : "rgba(229, 190, 115, 0.55)";
+        ctx.lineWidth = isSelectedMech ? 2 : 1.4;
         drawRoundedRectPath(ctx, p.pivotX - 18, p.pivotY - 8, 36, 16, 4);
         ctx.fill();
         ctx.stroke();
 
         // Mounting bolts on fixed pivot
-        ctx.fillStyle = CONFIG.palette.brassLight;
+        ctx.fillStyle = accentColor;
         for (const boltX of [p.pivotX - 12, p.pivotX + 12]) {
             ctx.beginPath();
             ctx.arc(boltX, p.pivotY, 2, 0, Math.PI * 2);
@@ -2270,23 +2619,49 @@ function drawLevelPendulums(ctx, pendulums) {
 
         // Escapement pivot wheel
         ctx.fillStyle = "#4b361f";
-        ctx.strokeStyle = CONFIG.palette.brassLight;
-        ctx.lineWidth = 1.8;
+        ctx.strokeStyle = accentColor;
+        ctx.lineWidth = isSelectedMech ? 2.4 : 1.8;
         ctx.beginPath();
         ctx.arc(p.pivotX, p.pivotY + 6, 11, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
 
-        ctx.fillStyle = CONFIG.palette.brassLight;
+        ctx.fillStyle = accentColor;
         ctx.beginPath();
         ctx.arc(p.pivotX, p.pivotY + 6, 3.5, 0, Math.PI * 2);
         ctx.fill();
 
-        // Swing arc guide & graduated tempo ticks for master metronome
-        ctx.strokeStyle = p.isMetronome
-            ? "rgba(229, 190, 115, 0.18)"
-            : "rgba(229, 190, 115, 0.1)";
-        ctx.lineWidth = 1;
+        // Level 2 mechanism nameplate at pivot ("MECH A · 116", active halo)
+        if (state.activeLevel === 2 && p.isMetronome) {
+            const plateW = 86;
+            const plateH = 18;
+            const plateX = p.pivotX - plateW * 0.5;
+            const plateY = p.pivotY - 29;
+            ctx.fillStyle = isSelectedMech ? "rgba(26, 20, 14, 0.94)" : "rgba(16, 12, 9, 0.84)";
+            ctx.strokeStyle = isSelectedMech ? accentColor : "rgba(229, 190, 115, 0.35)";
+            ctx.lineWidth = isSelectedMech ? 1.8 : 1;
+            drawRoundedRectPath(ctx, plateX, plateY, plateW, plateH, 4);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = accentColor;
+            ctx.font = '700 10px Georgia, "Times New Roman", serif';
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(
+                `${mechDef.shortCode} · ${Math.round(mech.currentBpm)} BPM`,
+                p.pivotX,
+                plateY + plateH * 0.54
+            );
+        }
+
+        // Swing arc guide & graduated tempo ticks for metronome pendulums
+        ctx.strokeStyle = isSelectedMech
+            ? mechDef.accentGlow
+            : p.isMetronome
+              ? "rgba(229, 190, 115, 0.22)"
+              : "rgba(229, 190, 115, 0.1)";
+        ctx.lineWidth = isSelectedMech ? 1.4 : 1;
         ctx.setLineDash([4, 6]);
         ctx.beginPath();
         ctx.arc(
@@ -2321,23 +2696,24 @@ function drawLevelPendulums(ctx, pendulums) {
         }
 
         // Swinging brass pendulum rod
-        ctx.strokeStyle = CONFIG.palette.brassMid;
+        ctx.strokeStyle = isSelectedMech ? accentColor : CONFIG.palette.brassMid;
         ctx.lineWidth = p.isMetronome ? 5 : 4;
         ctx.beginPath();
         ctx.moveTo(p.pivotX, p.pivotY + 6);
         ctx.lineTo(bobX, bobY);
         ctx.stroke();
 
-        // Master metronome: slide track, adjustable weight nodes & visible sliding weight
+        // Metronome mechanisms: slide track, adjustable weight nodes & visible sliding weight
         if (p.isMetronome) {
-            const nodes = getActiveWeightNodes();
+            const nodes = getActiveWeightNodes(mechId);
             const fastNode = nodes[0];
             const slowNode = nodes[nodes.length - 1];
             const startPos = getWeightNodeWorldPos(p, fastNode.ratio);
             const endPos = getWeightNodeWorldPos(p, slowNode.ratio);
 
             // Grooved brass slide rail between permitted nodes
-            ctx.strokeStyle = "rgba(255, 229, 158, 0.55)";
+            ctx.strokeStyle =
+                state.activeLevel === 2 ? mechDef.accentGlow : "rgba(255, 229, 158, 0.55)";
             ctx.lineWidth = 2.4;
             ctx.beginPath();
             ctx.moveTo(startPos.x, startPos.y);
@@ -2346,13 +2722,16 @@ function drawLevelPendulums(ctx, pendulums) {
 
             for (const node of nodes) {
                 const nodePos = getWeightNodeWorldPos(p, node.ratio);
-                const isActive = state.metronome.activeNodeIndex === node.id;
-                const isHovered = state.metronome.hoveredNodeIndex === node.id;
+                const isActive = mech.activeNodeIndex === node.id;
+                const isHovered =
+                    state.metronome.hoveredMechId === mechId &&
+                    state.metronome.hoveredNodeIndex === node.id;
 
-                // Highlight selected node with pulsing golden aura
+                // Highlight selected node with pulsing aura
                 if (isActive) {
-                    const auraRadius = 14 + Math.sin(state.elapsedTime * 5) * 2;
-                    ctx.strokeStyle = "rgba(255, 231, 168, 0.45)";
+                    const auraRadius = (isSelectedMech ? 15 : 13) + Math.sin(state.elapsedTime * 5) * 2;
+                    ctx.strokeStyle =
+                        state.activeLevel === 2 ? mechDef.accentGlow : "rgba(255, 231, 168, 0.45)";
                     ctx.lineWidth = 2;
                     ctx.beginPath();
                     ctx.arc(nodePos.x, nodePos.y, auraRadius, 0, Math.PI * 2);
@@ -2363,7 +2742,7 @@ function drawLevelPendulums(ctx, pendulums) {
                 ctx.strokeStyle = isHovered
                     ? "#fff6d6"
                     : isActive
-                      ? "#ffe39f"
+                      ? accentColor
                       : "rgba(229, 190, 115, 0.52)";
                 ctx.lineWidth = isHovered || isActive ? 2.2 : 1.4;
                 ctx.beginPath();
@@ -2371,12 +2750,12 @@ function drawLevelPendulums(ctx, pendulums) {
                 ctx.stroke();
 
                 // Node detent socket
-                ctx.fillStyle = isActive ? "#ffe39f" : "#2d2015";
+                ctx.fillStyle = isActive ? accentColor : "#2d2015";
                 ctx.beginPath();
                 ctx.arc(nodePos.x, nodePos.y, 4.5, 0, Math.PI * 2);
                 ctx.fill();
 
-                // Compact node badge ("1" / "2" + BPM when selected or hovered)
+                // Compact node badge ("1" / "2" / "3" + BPM when selected or hovered)
                 ctx.fillStyle = isActive || isHovered ? "#fff2c6" : "rgba(240, 228, 205, 0.75)";
                 ctx.font = '700 10px Georgia, "Times New Roman", serif';
                 ctx.textAlign = "left";
@@ -2387,18 +2766,26 @@ function drawLevelPendulums(ctx, pendulums) {
             }
 
             // Visible sliding brass metronome weight clamped along rod
-            const safeRatio = clampWeightRatio(state.metronome.weightRatio);
+            const safeRatio = clampWeightRatio(mech.weightRatio, mechId);
             const weightDist = p.length * safeRatio;
-            const flash = state.metronome.interactionFlash;
+            const flash = mech.interactionFlash || 0;
+            const isDraggingThis =
+                state.metronome.isDragging && state.metronome.draggingMechId === mechId;
+            const isHoveredWeight =
+                state.metronome.hoveredMechId === mechId && state.metronome.hoveredWeight;
 
             ctx.save();
             ctx.translate(p.pivotX, p.pivotY);
             ctx.rotate(-angle);
             ctx.translate(0, weightDist);
 
-            if (flash > 0 || state.metronome.hoveredWeight || state.metronome.isDragging) {
-                const glowAlpha = Math.max(flash * 0.6, state.metronome.isDragging ? 0.5 : 0.32);
-                ctx.strokeStyle = `rgba(255, 232, 166, ${glowAlpha.toFixed(2)})`;
+            if (flash > 0 || isHoveredWeight || isDraggingThis || isSelectedMech) {
+                const glowAlpha = Math.max(
+                    flash * 0.65,
+                    isDraggingThis ? 0.55 : isHoveredWeight ? 0.4 : 0.28
+                );
+                ctx.strokeStyle = accentColor;
+                ctx.globalAlpha = glowAlpha;
                 ctx.lineWidth = 4;
                 ctx.beginPath();
                 ctx.moveTo(-13, -15);
@@ -2407,6 +2794,7 @@ function drawLevelPendulums(ctx, pendulums) {
                 ctx.lineTo(-18, 15);
                 ctx.closePath();
                 ctx.stroke();
+                ctx.globalAlpha = 1;
             }
 
             const weightGrad = ctx.createLinearGradient(-15, -13, 15, 13);
@@ -2415,8 +2803,8 @@ function drawLevelPendulums(ctx, pendulums) {
             weightGrad.addColorStop(1, CONFIG.palette.brassDark);
 
             ctx.fillStyle = weightGrad;
-            ctx.strokeStyle = "#fff0c2";
-            ctx.lineWidth = 1.6;
+            ctx.strokeStyle = isSelectedMech ? accentColor : "#fff0c2";
+            ctx.lineWidth = isSelectedMech ? 2.1 : 1.6;
             ctx.beginPath();
             ctx.moveTo(-11, -13);
             ctx.lineTo(11, -13);
@@ -2429,7 +2817,7 @@ function drawLevelPendulums(ctx, pendulums) {
             // Center clasp & thumbscrew
             ctx.fillStyle = "#261a10";
             ctx.fillRect(-10, -2, 20, 4);
-            ctx.fillStyle = CONFIG.palette.brassLight;
+            ctx.fillStyle = accentColor;
             ctx.beginPath();
             ctx.arc(17, 0, 3.2, 0, Math.PI * 2);
             ctx.fill();
@@ -2451,8 +2839,8 @@ function drawLevelPendulums(ctx, pendulums) {
         bobGrad.addColorStop(1, CONFIG.palette.brassDark);
 
         ctx.fillStyle = bobGrad;
-        ctx.strokeStyle = CONFIG.palette.brassLight;
-        ctx.lineWidth = 1.8;
+        ctx.strokeStyle = accentColor;
+        ctx.lineWidth = isSelectedMech ? 2.3 : 1.8;
         ctx.beginPath();
         ctx.arc(bobX, bobY, p.bobRadius, 0, Math.PI * 2);
         ctx.fill();
@@ -2465,18 +2853,21 @@ function drawLevelPendulums(ctx, pendulums) {
         const alpha = 1 - progress;
         const radius = 10 + progress * 26;
 
-        ctx.strokeStyle = `rgba(255, 232, 166, ${(alpha * 0.85).toFixed(3)})`;
+        ctx.strokeStyle = fx.color || "#ffe8a6";
+        ctx.globalAlpha = alpha * 0.85;
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.arc(fx.x, fx.y, radius, 0, Math.PI * 2);
         ctx.stroke();
 
-        ctx.fillStyle = `rgba(255, 240, 196, ${alpha.toFixed(3)})`;
+        ctx.fillStyle = fx.color || "#fff0c4";
+        ctx.globalAlpha = alpha;
         ctx.font = '700 12px Georgia, "Times New Roman", serif';
         ctx.textAlign = "center";
         ctx.textBaseline = "bottom";
         ctx.fillText(fx.text, fx.x, fx.y - 16 - progress * 14);
     }
+    ctx.globalAlpha = 1;
 
     ctx.restore();
 }
@@ -2761,7 +3152,11 @@ function drawMovingPlatformTracks(ctx, solids) {
         const startY = solid.baseY - (solid.ampY || 0) + solid.h * 0.5;
         const endY = solid.baseY + (solid.ampY || 0) + solid.h * 0.5;
 
-        ctx.strokeStyle = "rgba(229, 190, 115, 0.28)";
+        const mechDef =
+            state.activeLevel === 2 && solid.mechanismId
+                ? getMechanismDef(solid.mechanismId)
+                : null;
+        ctx.strokeStyle = mechDef ? mechDef.accentGlow : "rgba(229, 190, 115, 0.28)";
         ctx.lineWidth = 3;
         ctx.setLineDash([6, 6]);
         ctx.beginPath();
@@ -2770,7 +3165,7 @@ function drawMovingPlatformTracks(ctx, solids) {
         ctx.stroke();
         ctx.setLineDash([]);
 
-        ctx.fillStyle = CONFIG.palette.brassMid;
+        ctx.fillStyle = mechDef ? mechDef.accent : CONFIG.palette.brassMid;
         for (const [ex, ey] of [
             [startX, startY],
             [endX, endY]
@@ -2837,12 +3232,31 @@ function drawWoodenPlatforms(ctx, solids) {
         drawRoundedRectPath(ctx, x + 0.5, y + 0.5, w - 1, h - 1, 4);
         ctx.stroke();
 
-        // Center gear badge on moving platforms
+        // Center gear / mechanism badge on moving platforms
         if (solid.isMoving) {
-            ctx.fillStyle = CONFIG.palette.brassLight;
-            ctx.beginPath();
-            ctx.arc(x + w * 0.5, y + h * 0.5, 4, 0, Math.PI * 2);
-            ctx.fill();
+            const mechDef =
+                state.activeLevel === 2 && solid.mechanismId
+                    ? getMechanismDef(solid.mechanismId)
+                    : null;
+            if (mechDef) {
+                ctx.fillStyle = "rgba(18, 13, 9, 0.88)";
+                ctx.strokeStyle = mechDef.accent;
+                ctx.lineWidth = 1.2;
+                drawRoundedRectPath(ctx, x + w * 0.5 - 24, y + 3, 48, h - 6, 4);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.fillStyle = mechDef.accent;
+                ctx.font = '700 9px Georgia, "Times New Roman", serif';
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.fillText(`SYNC ${mechDef.shortCode}`, x + w * 0.5, y + h * 0.5 + 0.5);
+            } else {
+                ctx.fillStyle = CONFIG.palette.brassLight;
+                ctx.beginPath();
+                ctx.arc(x + w * 0.5, y + h * 0.5, 4, 0, Math.PI * 2);
+                ctx.fill();
+            }
         }
 
         // Plank joint seams & corner rivets
@@ -2930,7 +3344,12 @@ function drawExitDoor(ctx, door, elapsedTime) {
     }
 
     // Small glowing peep window
-    const exitUnlocked = state.activeLevel !== 1 || areLevel1PreExitObjectivesComplete();
+    const exitUnlocked =
+        state.activeLevel === 1
+            ? areLevel1PreExitObjectivesComplete()
+            : state.activeLevel === 2
+              ? getRepositionedMechanismCount() >= 2
+              : true;
     ctx.fillStyle = exitUnlocked ? "#f4c975" : "#5a4632";
     ctx.strokeStyle = CONFIG.palette.brassDark;
     ctx.lineWidth = 2;
@@ -2950,7 +3369,7 @@ function drawExitDoor(ctx, door, elapsedTime) {
     ctx.fillRect(x + 2, y + h - 28, 8, 5);
 
     // EXIT / LOCKED plaque above door
-    const plaqueW = 68;
+    const plaqueW = state.activeLevel === 2 && !exitUnlocked ? 92 : 68;
     const plaqueH = 20;
     const plaqueX = centerX - plaqueW * 0.5;
     const plaqueY = y - 28;
@@ -2965,7 +3384,12 @@ function drawExitDoor(ctx, door, elapsedTime) {
     ctx.font = '700 11px Georgia, "Times New Roman", serif';
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(exitUnlocked ? "EXIT" : "LOCKED", centerX, plaqueY + plaqueH * 0.53);
+    const plaqueLabel = exitUnlocked
+        ? "EXIT"
+        : state.activeLevel === 2
+          ? `TUNE 2 MECHS`
+          : "LOCKED";
+    ctx.fillText(plaqueLabel, centerX, plaqueY + plaqueH * 0.53);
 
     ctx.restore();
 }
@@ -2978,7 +3402,8 @@ function drawLandingPuffs(ctx, puffs) {
     ctx.save();
     for (const puff of puffs) {
         const alpha = clamp(1 - puff.life / puff.maxLife, 0, 1) * 0.55;
-        ctx.fillStyle = `rgba(235, 206, 152, ${alpha.toFixed(3)})`;
+        const rgb = puff.rgb || "235, 206, 152";
+        ctx.fillStyle = `rgba(${rgb}, ${alpha.toFixed(3)})`;
         ctx.beginPath();
         ctx.arc(puff.x, puff.y, puff.radius, 0, Math.PI * 2);
         ctx.fill();
@@ -3412,8 +3837,9 @@ function updateLevel1ObjectiveProgress(dt) {
 }
 
 function updateHudTelemetry() {
+    const activeMech = getMechanismState(state.activeMechanismId);
     if (state.ui.hudLevelBpm) {
-        const roundedBpm = Math.round(state.metronome.currentBpm);
+        const roundedBpm = Math.round(activeMech.currentBpm);
         if (state.metronome.lastDisplayedBpm !== roundedBpm) {
             state.metronome.lastDisplayedBpm = roundedBpm;
             state.ui.hudLevelBpm.textContent = `${roundedBpm} BPM`;
@@ -3423,16 +3849,30 @@ function updateHudTelemetry() {
     if (state.ui.hudFriction) {
         const friction = getFrictionState();
         if (state.lastFrictionKey !== friction.key) {
+            const hadPrevious = state.lastFrictionKey !== "";
             state.lastFrictionKey = friction.key;
             state.ui.hudFriction.textContent = friction.text;
             state.ui.hudFriction.classList.remove("is-high", "is-zero", "is-braking", "is-low");
             state.ui.hudFriction.classList.add(friction.cls);
+            if (hadPrevious && getActiveLevelConfig().hasMixedFrictionSections) {
+                state.frictionPulseTimer = 0.55;
+                state.ui.hudFriction.classList.add("is-friction-changed");
+            }
         }
     }
 
     if (state.ui.hudTempoDot) {
-        const onBeat = !state.isPaused && Math.abs(Math.sin(state.pendulumPhase)) < 0.28;
+        const phase = state.activeLevel === 2 ? activeMech.phase : state.pendulumPhase;
+        const onBeat = !state.isPaused && Math.abs(Math.sin(phase)) < 0.28;
         state.ui.hudTempoDot.classList.toggle("is-beat", onBeat);
+    }
+
+    if (state.activeLevel === 2 && state.ui.hudObjective && state.levelOutcome === null) {
+        const tuned = getRepositionedMechanismCount();
+        state.ui.hudObjective.textContent =
+            tuned >= 2
+                ? "Mechanisms tuned — wait for cuckoo weights & reach Exit!"
+                : `Tune at least 2 mechanisms (${tuned}/2) via Q or click weights`;
     }
 
     updateLevel1ObjectivesUI();
@@ -3479,11 +3919,15 @@ function showHudModal(mode, eyebrow, title, message) {
         state.ui.btnResume.hidden = mode !== "pause";
     }
     if (state.ui.btnNextLevel) {
-        const hasNextRoom =
-            mode === "success" &&
-            CONFIG.levels[state.activeLevel + 1] &&
-            CONFIG.levels[state.activeLevel + 1].unlocked;
+        const nextLevelId = state.activeLevel + 1;
+        const hasNextRoom = mode === "success" && isLevelUnlocked(nextLevelId);
         state.ui.btnNextLevel.hidden = !hasNextRoom;
+    }
+    if (state.ui.btnOverlayRestart) {
+        const restartLabel = state.ui.btnOverlayRestart.querySelector(".btn-label");
+        if (restartLabel) {
+            restartLabel.textContent = mode === "success" ? "Replay Level" : "Restart";
+        }
     }
 
     modal.classList.remove("is-success", "is-failure");
@@ -3576,6 +4020,8 @@ function triggerLevelSuccess() {
         updateLevel1ObjectivesUI();
     }
 
+    markLevelCompleted(state.activeLevel);
+
     if (state.ui.hudObjective) {
         state.ui.hudObjective.textContent = "Exit Door Reached!";
     }
@@ -3652,10 +4098,26 @@ function checkLevelObjectivesAndHazards() {
                     2.0
                 );
             }
+        } else if (state.activeLevel === 2 && getRepositionedMechanismCount() < 2) {
+            if (state.level1Objectives.exitWarnCooldown <= 0) {
+                state.level1Objectives.exitWarnCooldown = 2.0;
+                const tuned = getRepositionedMechanismCount();
+                playTone(240, 0.07, "triangle", 0.04);
+                showHudStatusBanner(
+                    `Exit locked — reposition ${2 - tuned} more mechanism weight(s)!`,
+                    "info",
+                    2.0
+                );
+            }
         } else {
             triggerLevelSuccess();
             return;
         }
+    } else if (state.activeLevel === 2 && state.level1Objectives.exitWarnCooldown > 0) {
+        state.level1Objectives.exitWarnCooldown = Math.max(
+            0,
+            state.level1Objectives.exitWarnCooldown - state.deltaTime
+        );
     }
 
     if (state.player.y > WORLD.height) {
@@ -3680,35 +4142,44 @@ function restartLevel() {
 }
 
 function updateMetronome(dt) {
-    const nodes = getActiveWeightNodes();
-    if (state.metronome.isDragging) {
-        state.metronome.weightRatio = clampWeightRatio(state.metronome.weightRatio);
-    } else {
-        const targetNode =
-            nodes[state.metronome.activeNodeIndex] ||
-            nodes[getDefaultWeightNodeIndex()];
+    const mechIds = state.activeLevel === 2 ? CONFIG.metronome.mechanismOrder : ["mechA"];
 
-        const ratioStep = Math.min(1, dt * 10);
-        const nextRatio =
-            state.metronome.weightRatio +
-            (targetNode.ratio - state.metronome.weightRatio) * ratioStep;
-        state.metronome.weightRatio = clampWeightRatio(nextRatio);
+    for (const mechId of mechIds) {
+        const mech = getMechanismState(mechId);
+        const nodes = getActiveWeightNodes(mechId);
+        const isDraggingThis =
+            state.metronome.isDragging &&
+            (state.activeLevel !== 2 || state.metronome.draggingMechId === mechId);
+
+        if (isDraggingThis) {
+            mech.weightRatio = clampWeightRatio(mech.weightRatio, mechId);
+        } else {
+            const targetNode =
+                nodes[mech.activeNodeIndex] || nodes[getDefaultWeightNodeIndex(mechId)];
+            const ratioStep = Math.min(1, dt * 10);
+            const nextRatio = mech.weightRatio + (targetNode.ratio - mech.weightRatio) * ratioStep;
+            mech.weightRatio = clampWeightRatio(nextRatio, mechId);
+        }
+
+        mech.currentBpm = computeBpmFromWeightRatio(mech.weightRatio, mechId);
+
+        const prevPhase = mech.phase;
+        const angularSpeed = (mech.currentBpm / 60) * Math.PI;
+        mech.phase += angularSpeed * dt;
+
+        // Tick audio follows the active selected mechanism to stay clean in multi-pendulum rooms
+        if (mechId === state.activeMechanismId || state.activeLevel !== 2) {
+            const prevSin = Math.sin(prevPhase);
+            const currSin = Math.sin(mech.phase);
+            if ((prevSin < 0 && currSin >= 0) || (prevSin > 0 && currSin <= 0)) {
+                const isTick = prevSin < 0 && currSin >= 0;
+                playTone(isTick ? 880 : 660, 0.028, "triangle", isTick ? 0.032 : 0.024);
+            }
+        }
     }
 
-    state.metronome.currentBpm = computeBpmFromWeightRatio(state.metronome.weightRatio);
-
-    const prevPhase = state.pendulumPhase;
-    const angularSpeed = (state.metronome.currentBpm / 60) * Math.PI;
-    state.pendulumPhase += angularSpeed * dt;
-
-    // Subtle mechanical tick/tock on each center crossing
-    const prevSin = Math.sin(prevPhase);
-    const currSin = Math.sin(state.pendulumPhase);
-    if ((prevSin < 0 && currSin >= 0) || (prevSin > 0 && currSin <= 0)) {
-        const isTick = prevSin < 0 && currSin >= 0;
-        playTone(isTick ? 880 : 660, 0.028, "triangle", isTick ? 0.032 : 0.024);
-    }
-
+    state.pendulumPhase = getMechanismState(state.activeMechanismId).phase;
+    syncActiveMetronomeMirrors();
     updateSnapEffects(dt);
 }
 
@@ -3840,6 +4311,136 @@ function gameLoop(timestamp) {
 /* Menu Navigation & Button Actions                                           */
 /* -------------------------------------------------------------------------- */
 
+function isLevelUnlocked(levelNumber) {
+    return Boolean(CONFIG.levels[levelNumber] && state.progress.unlockedLevels[levelNumber]);
+}
+
+function isLevelCompleted(levelNumber) {
+    return Boolean(CONFIG.levels[levelNumber] && state.progress.completedLevels[levelNumber]);
+}
+
+function syncProgressToConfig() {
+    if (CONFIG.levels[1]) {
+        CONFIG.levels[1].unlocked = true;
+    }
+    if (CONFIG.levels[2]) {
+        CONFIG.levels[2].unlocked = Boolean(state.progress.unlockedLevels[2]);
+    }
+}
+
+function saveProgress() {
+    try {
+        window.localStorage.setItem(
+            CONFIG.progressStorageKey,
+            JSON.stringify(state.progress)
+        );
+    } catch (_err) {
+        // Ignore storage quota / privacy mode errors cleanly
+    }
+}
+
+function loadProgress() {
+    let completed1 = false;
+    let completed2 = false;
+
+    try {
+        const raw = window.localStorage.getItem(CONFIG.progressStorageKey);
+        if (raw) {
+            const parsed = JSON.parse(raw);
+            completed1 = Boolean(parsed && parsed.completedLevels && parsed.completedLevels[1]);
+            completed2 = Boolean(parsed && parsed.completedLevels && parsed.completedLevels[2]);
+        }
+    } catch (_err) {
+        completed1 = false;
+        completed2 = false;
+    }
+
+    state.progress.completedLevels = {
+        1: completed1,
+        2: completed1 && completed2
+    };
+    state.progress.unlockedLevels = {
+        1: true,
+        2: completed1
+    };
+    syncProgressToConfig();
+}
+
+function markLevelCompleted(levelNumber) {
+    if (!CONFIG.levels[levelNumber]) {
+        return;
+    }
+    state.progress.completedLevels[levelNumber] = true;
+    state.progress.unlockedLevels[1] = true;
+    if (levelNumber === 1) {
+        state.progress.unlockedLevels[2] = true;
+    }
+    syncProgressToConfig();
+    saveProgress();
+    renderLevelSelectionUI();
+}
+
+function renderLevelSelectionUI() {
+    for (const levelId of [1, 2]) {
+        const unlocked = isLevelUnlocked(levelId);
+        const completed = isLevelCompleted(levelId);
+        const card = document.getElementById(`level-card-${levelId}`);
+        const statePill = document.getElementById(`level-state-${levelId}`);
+        const completionText = document.getElementById(`level-completion-${levelId}`);
+        const actionBtn = document.getElementById(`btn-play-level-${levelId}`);
+
+        if (card) {
+            card.classList.toggle("is-unlocked", unlocked);
+            card.classList.toggle("is-locked", !unlocked);
+            card.classList.toggle("is-completed", completed);
+            card.setAttribute("aria-disabled", String(!unlocked));
+        }
+
+        if (statePill) {
+            statePill.classList.remove("is-unlocked", "is-locked", "is-completed");
+            if (!unlocked) {
+                statePill.textContent = "LOCKED";
+                statePill.classList.add("is-locked");
+            } else if (completed) {
+                statePill.textContent = "COMPLETED";
+                statePill.classList.add("is-completed");
+            } else {
+                statePill.textContent = "UNLOCKED";
+                statePill.classList.add("is-unlocked");
+            }
+        }
+
+        if (completionText) {
+            if (!unlocked) {
+                completionText.textContent = "Completion: Complete Level 1 to Unlock";
+            } else if (completed) {
+                completionText.textContent = "Completion: Completed ✓";
+            } else {
+                completionText.textContent = "Completion: Not Completed";
+            }
+        }
+
+        if (actionBtn) {
+            actionBtn.disabled = !unlocked;
+            actionBtn.setAttribute("aria-disabled", String(!unlocked));
+            actionBtn.classList.toggle("menu-btn-primary", unlocked);
+
+            const ornament = actionBtn.querySelector(".btn-ornament");
+            const label = actionBtn.querySelector(".btn-label");
+            if (!unlocked) {
+                if (ornament) ornament.textContent = "\uD83D\uDD12";
+                if (label) label.textContent = "Locked";
+            } else if (completed) {
+                if (ornament) ornament.textContent = "\u21BB";
+                if (label) label.textContent = `Replay Level ${levelId}`;
+            } else {
+                if (ornament) ornament.textContent = "\u25B6";
+                if (label) label.textContent = `Play Level ${levelId}`;
+            }
+        }
+    }
+}
+
 function showScreen(screenName) {
     if (!state.ui.screens[screenName]) {
         return;
@@ -3850,6 +4451,8 @@ function showScreen(screenName) {
         state.isPaused = false;
         state.levelOutcome = null;
         state.metronome.isDragging = false;
+        state.metronome.draggingMechId = null;
+        state.metronome.hoveredMechId = null;
         state.metronome.hoveredNodeIndex = -1;
         state.metronome.hoveredWeight = false;
         if (state.canvas) {
@@ -3858,6 +4461,10 @@ function showScreen(screenName) {
         hideHudModal();
         hideHudStatusBanner();
         updatePauseButtonUI();
+    }
+
+    if (screenName === "levels") {
+        renderLevelSelectionUI();
     }
 
     state.currentScreen = screenName;
@@ -3911,10 +4518,12 @@ function toggleSound() {
 
 function openLevel(levelNumber, isRestart = false) {
     const levelConfig = CONFIG.levels[levelNumber];
-    if (!levelConfig || !levelConfig.unlocked) {
+    if (!levelConfig || !isLevelUnlocked(levelNumber)) {
         if (state.ui.levelFeedback) {
             state.ui.levelFeedback.textContent =
-                "Complete Level 1 to unlock higher clockmaker chapters.";
+                levelNumber === 2
+                    ? "Level 2 is locked! Complete Level 1 (The Clockmaker's Attic) first to unlock it."
+                    : "This level is locked or unavailable.";
         }
         playTone(220, 0.08, "sawtooth", 0.03);
         return;
@@ -4018,6 +4627,11 @@ function handleKeyDown(event) {
             return;
         }
 
+        if ((event.key === "q" || event.key === "Q") && !event.repeat) {
+            cycleMechanism();
+            return;
+        }
+
         if (event.key === "ArrowLeft" || event.key === "a" || event.key === "A") {
             event.preventDefault();
             state.keys.left = true;
@@ -4064,6 +4678,7 @@ function bindUI() {
     state.ui.btnHudSound = document.getElementById("btn-hud-sound");
     state.ui.btnPause = document.getElementById("btn-pause");
     state.ui.btnRestart = document.getElementById("btn-restart");
+    state.ui.btnMechSelect = document.getElementById("btn-mech-select");
     state.ui.btnWeightNode = document.getElementById("btn-weight-node");
     state.ui.btnResume = document.getElementById("btn-resume");
     state.ui.btnNextLevel = document.getElementById("btn-next-level");
@@ -4090,6 +4705,7 @@ function bindUI() {
     state.ui.hudModalMessage = document.getElementById("hud-modal-message");
     state.ui.levelFeedback = document.getElementById("level-feedback");
     state.ui.levelCards = Array.from(document.querySelectorAll(".level-card"));
+    state.ui.levelActionButtons = Array.from(document.querySelectorAll("[data-level-action]"));
 
     if (state.ui.btnStart) {
         state.ui.btnStart.addEventListener("click", () => {
@@ -4148,6 +4764,10 @@ function bindUI() {
         state.ui.btnRestart.addEventListener("click", restartLevel);
     }
 
+    if (state.ui.btnMechSelect) {
+        state.ui.btnMechSelect.addEventListener("click", cycleMechanism);
+    }
+
     if (state.ui.btnWeightNode) {
         state.ui.btnWeightNode.addEventListener("click", toggleWeightNode);
     }
@@ -4173,13 +4793,24 @@ function bindUI() {
         });
     }
 
-    for (const card of state.ui.levelCards) {
-        card.addEventListener("click", () => {
-            const levelNumber = Number(card.dataset.level);
+    for (const btn of state.ui.levelActionButtons) {
+        btn.addEventListener("click", (event) => {
+            event.stopPropagation();
+            const levelNumber = Number(btn.dataset.levelAction);
             openLevel(levelNumber);
         });
     }
 
+    for (const card of state.ui.levelCards) {
+        card.addEventListener("click", () => {
+            const levelNumber = Number(card.dataset.level);
+            if (!isLevelUnlocked(levelNumber)) {
+                openLevel(levelNumber);
+            }
+        });
+    }
+
+    renderLevelSelectionUI();
     updateSoundUI();
     showScreen("menu");
 }
@@ -4224,13 +4855,24 @@ function handleCanvasPointerDown(event) {
     }
 
     const worldPos = screenToWorld(event.clientX, event.clientY);
-    const hitNode = findHoveredWeightNode(worldPos.x, worldPos.y);
-    const hitWeight = isPointOnMetronomeWeight(worldPos.x, worldPos.y);
+    const hit = findHoveredMechanismAndNode(worldPos.x, worldPos.y);
 
-    if (hitNode !== -1 || hitWeight) {
+    if (hit.mechId && (hit.nodeIndex !== -1 || hit.onWeight)) {
+        const mechId = state.activeLevel === 2 ? hit.mechId : "mechA";
+        if (state.activeLevel === 2 && state.activeMechanismId !== mechId) {
+            state.activeMechanismId = mechId;
+        }
+        const mech = getMechanismState(mechId);
+        const mechDef = getMechanismDef(mechId);
+
         state.metronome.isDragging = true;
-        state.metronome.weightRatio = projectPointerToRodRatio(worldPos.x, worldPos.y);
-        state.metronome.activeNodeIndex = nearestWeightNode(state.metronome.weightRatio);
+        state.metronome.draggingMechId = mechId;
+        mech.weightRatio = projectPointerToRodRatio(worldPos.x, worldPos.y, mechId);
+        mech.activeNodeIndex = nearestWeightNode(mech.weightRatio, mechId);
+        if (mech.activeNodeIndex !== mechDef.defaultNodeIndex) {
+            mech.repositioned = true;
+        }
+        syncActiveMetronomeMirrors();
         updateWeightNodeUI();
         state.canvas.classList.add("is-grabbing");
     }
@@ -4238,6 +4880,7 @@ function handleCanvasPointerDown(event) {
 
 function handleCanvasPointerMove(event) {
     if (state.currentScreen !== "level" || state.isPaused || state.levelOutcome !== null) {
+        state.metronome.hoveredMechId = null;
         state.metronome.hoveredNodeIndex = -1;
         state.metronome.hoveredWeight = false;
         state.canvas.classList.remove("is-pointer", "is-grabbing");
@@ -4246,18 +4889,24 @@ function handleCanvasPointerMove(event) {
 
     const worldPos = screenToWorld(event.clientX, event.clientY);
     if (state.metronome.isDragging) {
-        const clampedRatio = projectPointerToRodRatio(worldPos.x, worldPos.y);
-        state.metronome.weightRatio = clampedRatio;
-        state.metronome.activeNodeIndex = nearestWeightNode(clampedRatio);
+        const mechId =
+            state.activeLevel === 2
+                ? state.metronome.draggingMechId || state.activeMechanismId
+                : "mechA";
+        const mech = getMechanismState(mechId);
+        const clampedRatio = projectPointerToRodRatio(worldPos.x, worldPos.y, mechId);
+        mech.weightRatio = clampedRatio;
+        mech.activeNodeIndex = nearestWeightNode(clampedRatio, mechId);
+        syncActiveMetronomeMirrors();
         updateWeightNodeUI();
         return;
     }
 
-    const hoveredNode = findHoveredWeightNode(worldPos.x, worldPos.y);
-    const hoveredWeight = isPointOnMetronomeWeight(worldPos.x, worldPos.y);
-    state.metronome.hoveredNodeIndex = hoveredNode;
-    state.metronome.hoveredWeight = hoveredWeight;
-    state.canvas.classList.toggle("is-pointer", hoveredNode !== -1 || hoveredWeight);
+    const hit = findHoveredMechanismAndNode(worldPos.x, worldPos.y);
+    state.metronome.hoveredMechId = hit.mechId;
+    state.metronome.hoveredNodeIndex = hit.nodeIndex;
+    state.metronome.hoveredWeight = hit.onWeight;
+    state.canvas.classList.toggle("is-pointer", hit.mechId !== null);
 }
 
 function finishWeightDrag() {
@@ -4265,13 +4914,20 @@ function finishWeightDrag() {
         return;
     }
 
+    const mechId =
+        state.activeLevel === 2
+            ? state.metronome.draggingMechId || state.activeMechanismId
+            : "mechA";
+    const mech = getMechanismState(mechId);
+
     state.metronome.isDragging = false;
+    state.metronome.draggingMechId = null;
     if (state.canvas) {
         state.canvas.classList.remove("is-grabbing");
     }
 
-    const targetNodeId = nearestWeightNode(state.metronome.weightRatio);
-    selectWeightNode(targetNodeId, true);
+    const targetNodeId = nearestWeightNode(mech.weightRatio, mechId);
+    selectWeightNode(targetNodeId, true, mechId);
 }
 
 function init() {
@@ -4290,6 +4946,7 @@ function init() {
 
     resizeCanvas();
     state.clockCenterXRatio = state.width >= 860 ? 0.31 : 0.5;
+    loadProgress();
     applyRoomFrictionProfile(CONFIG.levels[1].frictionMode);
     resetLevelEntities();
     bindUI();

@@ -99,47 +99,56 @@
             </header>
 
             <div class="level-grid" role="list">
-              <button
+              <article
+                id="level-card-1"
                 class="level-card is-unlocked"
-                type="button"
+                role="listitem"
                 data-level="1"
               >
-                <span class="level-number">LEVEL 1</span>
-                <span class="level-name">The Clockmaker's Attic</span>
-                <span class="level-meta">Intro Stage &bull; Ready</span>
-              </button>
+                <div class="level-card-top">
+                  <span class="level-number">LEVEL 1</span>
+                  <span id="level-state-1" class="level-state-pill is-unlocked">UNLOCKED</span>
+                </div>
+                <h3 class="level-name">The Clockmaker's Attic</h3>
+                <p class="level-meta">Intro Stage &bull; 2-Node Pendulum &bull; Mixed Friction</p>
+                <p id="level-completion-1" class="level-completion">Completion: Not Completed</p>
+                <button
+                  id="btn-play-level-1"
+                  class="menu-btn menu-btn-primary menu-btn-compact level-action-btn"
+                  type="button"
+                  data-level-action="1"
+                >
+                  <span class="btn-ornament" aria-hidden="true">&#9654;</span>
+                  <span class="btn-label">Play Level 1</span>
+                </button>
+              </article>
 
-              <button
-                class="level-card is-unlocked"
-                type="button"
+              <article
+                id="level-card-2"
+                class="level-card is-locked"
+                role="listitem"
                 data-level="2"
-              >
-                <span class="level-number">LEVEL 2</span>
-                <span class="level-name">The Unsynchronized Clockwork</span>
-                <span class="level-meta">3-Node Tempo &bull; Ready</span>
-              </button>
-
-              <button
-                class="level-card is-locked"
-                type="button"
-                data-level="3"
                 aria-disabled="true"
               >
-                <span class="level-number">LEVEL 3</span>
-                <span class="level-name">Belfry Gearworks</span>
-                <span class="level-meta">112 BPM &bull; Locked</span>
-              </button>
-
-              <button
-                class="level-card is-locked"
-                type="button"
-                data-level="4"
-                aria-disabled="true"
-              >
-                <span class="level-number">LEVEL 4</span>
-                <span class="level-name">Midnight Cuckoo</span>
-                <span class="level-meta">128 BPM &bull; Locked</span>
-              </button>
+                <div class="level-card-top">
+                  <span class="level-number">LEVEL 2</span>
+                  <span id="level-state-2" class="level-state-pill is-locked">LOCKED</span>
+                </div>
+                <h3 class="level-name">The Unsynchronized Clockwork</h3>
+                <p class="level-meta">3 Mechanisms &bull; Cuckoo Weights &bull; Multi-Room</p>
+                <p id="level-completion-2" class="level-completion">Completion: Complete Level 1 to Unlock</p>
+                <button
+                  id="btn-play-level-2"
+                  class="menu-btn menu-btn-compact level-action-btn"
+                  type="button"
+                  data-level-action="2"
+                  disabled
+                  aria-disabled="true"
+                >
+                  <span class="btn-ornament" aria-hidden="true">&#128274;</span>
+                  <span class="btn-label">Locked</span>
+                </button>
+              </article>
             </div>
 
             <p id="level-feedback" class="panel-feedback" aria-live="polite"></p>
