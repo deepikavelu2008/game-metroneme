@@ -1146,25 +1146,31 @@ function playTone(
     }
 
     try {
-        const startTime = audioCtx.currentTime + delay;
+        const safeDuration = Math.max(0.02, duration);
+        const safeDelay = Math.max(0, delay);
+        const startTime = audioCtx.currentTime + safeDelay;
+        const attackEnd = startTime + Math.min(0.01, safeDuration * 0.35);
         const osc = audioCtx.createOscillator();
         const gain = audioCtx.createGain();
 
         osc.type = type;
         osc.frequency.setValueAtTime(Math.max(20, freq), startTime);
         if (endFreq !== null && endFreq > 0) {
-            osc.frequency.exponentialRampToValueAtTime(endFreq, startTime + duration);
+            osc.frequency.exponentialRampToValueAtTime(
+                Math.max(20, endFreq),
+                startTime + safeDuration
+            );
         }
 
         gain.gain.setValueAtTime(0.0001, startTime);
-        gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, gainPeak), startTime + 0.01);
-        gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+        gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, gainPeak), attackEnd);
+        gain.gain.exponentialRampToValueAtTime(0.0001, startTime + safeDuration);
 
         osc.connect(gain);
         gain.connect(state.audioMasterGain);
 
         osc.start(startTime);
-        osc.stop(startTime + duration + 0.025);
+        osc.stop(startTime + safeDuration + 0.025);
     } catch (_err) {
         // Ignore audio errors on restricted environments
     }
@@ -1187,26 +1193,29 @@ function playNoiseBurst(
     }
 
     try {
-        const startTime = audioCtx.currentTime + delay;
+        const safeDuration = Math.max(0.015, duration);
+        const safeDelay = Math.max(0, delay);
+        const startTime = audioCtx.currentTime + safeDelay;
+        const attackEnd = startTime + Math.min(0.004, safeDuration * 0.35);
         const src = audioCtx.createBufferSource();
         const filter = audioCtx.createBiquadFilter();
         const gain = audioCtx.createGain();
 
         src.buffer = state.audioNoiseBuffer;
         filter.type = filterType;
-        filter.frequency.setValueAtTime(filterFreq, startTime);
+        filter.frequency.setValueAtTime(Math.max(40, filterFreq), startTime);
         filter.Q.setValueAtTime(2.2, startTime);
 
         gain.gain.setValueAtTime(0.0001, startTime);
-        gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, gainPeak), startTime + 0.004);
-        gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+        gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, gainPeak), attackEnd);
+        gain.gain.exponentialRampToValueAtTime(0.0001, startTime + safeDuration);
 
         src.connect(filter);
         filter.connect(gain);
         gain.connect(state.audioMasterGain);
 
         src.start(startTime);
-        src.stop(startTime + duration + 0.015);
+        src.stop(startTime + safeDuration + 0.015);
     } catch (_err) {
         // Ignore restricted audio playback errors
     }
@@ -1885,6 +1894,11 @@ function clearInputKeys() {
     state.keys.right = false;
     state.keys.jumpHeld = false;
     state.keys.jumpQueued = false;
+    for (const touchBtn of [state.ui.touchLeft, state.ui.touchRight, state.ui.touchJump]) {
+        if (touchBtn) {
+            touchBtn.classList.remove("is-pressed");
+        }
+    }
 }
 
 function isMultiMechanismLevel(levelId = state.activeLevel) {
@@ -2542,7 +2556,7 @@ function resetLevelEntities() {
         high: state.player.surfaceFriction === "high",
         zero: state.player.surfaceFriction === "zero"
     };
-    state.lastFrictionKey = state.player.surfaceFriction;
+    state.lastFrictionKey = "";
     state.level1Objectives.learnedPendulum = false;
     state.level1Objectives.movedBothNodes = false;
     state.level1Objectives.syncedPlatforms = false;
@@ -4720,6 +4734,9 @@ function renderAtticLevel(ctx) {
     ctx.fillRect(0, 0, width, height);
 
     ctx.save();
+    ctx.beginPath();
+    ctx.rect(offsetX, offsetY, WORLD.width * scale, WORLD.height * scale);
+    ctx.clip();
     ctx.translate(offsetX, offsetY);
     ctx.scale(scale, scale);
     ctx.translate(-state.cameraX, 0);
@@ -5885,6 +5902,12 @@ function openLevel(levelNumber, isRestart = false) {
     hideHudStatusBanner();
     updatePauseButtonUI();
 
+    if (state.ui.screens.level) {
+        state.ui.screens.level.setAttribute(
+            "aria-label",
+            `Level ${levelConfig.id}: ${levelConfig.title}`
+        );
+    }
     if (state.ui.hudLevelNumber) {
         state.ui.hudLevelNumber.textContent = String(levelConfig.id);
     }
