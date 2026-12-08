@@ -70,7 +70,11 @@ body {
 }
 
 #game-canvas.is-pointer {
-  cursor: pointer;
+  cursor: grab;
+}
+
+#game-canvas.is-grabbing {
+  cursor: grabbing;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -567,6 +571,13 @@ kbd {
   font-size: 0.84rem;
   letter-spacing: 0.04em;
   color: var(--brass-bright);
+  transition: color 200ms ease, transform 200ms ease, text-shadow 200ms ease;
+}
+
+.hud-value.is-tempo-changed {
+  color: #fff3cc;
+  transform: scale(1.08);
+  text-shadow: 0 0 12px rgba(255, 227, 159, 0.75);
 }
 
 .hud-subvalue {
