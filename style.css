@@ -931,6 +931,37 @@ kbd {
   border-color: rgba(141, 196, 138, 0.78);
 }
 
+.hud-modal.is-grand-victory .hud-modal-card {
+  border-color: rgba(244, 206, 122, 0.92);
+  box-shadow:
+    inset 0 0 28px rgba(244, 206, 122, 0.16),
+    0 24px 68px rgba(0, 0, 0, 0.9),
+    0 0 36px rgba(244, 206, 122, 0.34);
+  animation: grandVictoryGlow 2.4s ease-in-out infinite;
+}
+
+.hud-modal.is-grand-victory #hud-modal-title {
+  color: #ffe8a6;
+  text-shadow: 0 0 18px rgba(244, 206, 122, 0.55);
+}
+
+@keyframes grandVictoryGlow {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow:
+      inset 0 0 24px rgba(244, 206, 122, 0.14),
+      0 24px 68px rgba(0, 0, 0, 0.9),
+      0 0 28px rgba(244, 206, 122, 0.28);
+  }
+  50% {
+    transform: scale(1.015);
+    box-shadow:
+      inset 0 0 36px rgba(244, 206, 122, 0.24),
+      0 24px 72px rgba(0, 0, 0, 0.92),
+      0 0 46px rgba(244, 206, 122, 0.52);
+  }
+}
+
 .hud-modal.is-failure .hud-modal-card {
   border-color: rgba(207, 118, 107, 0.8);
 }

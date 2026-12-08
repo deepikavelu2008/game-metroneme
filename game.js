@@ -834,6 +834,8 @@ const state = {
     levelGears: [],
     levelSolids: [],
     landingPuffs: [],
+    victoryParticles: [],
+    victoryRings: [],
     checkpoints: [],
     activeCheckpoint: null,
     progress: {
@@ -910,6 +912,7 @@ const state = {
         btnWeightNode: null,
         btnResume: null,
         btnNextLevel: null,
+        btnPlayAgain: null,
         btnOverlayRestart: null,
         btnOverlayMenu: null,
         hudLevelNumber: null,
@@ -2506,6 +2509,8 @@ function resetLevelEntities() {
     state.activeCheckpoint = null;
     state.cameraX = 0;
     state.landingPuffs = [];
+    state.victoryParticles = [];
+    state.victoryRings = [];
     state.platformGlideSoundTimer = 0;
     state.platformPrevVelSign = {};
     state.cuckooClockTime = 0;
@@ -5122,6 +5127,107 @@ function hideHudStatusBanner() {
     state.statusBannerTimer = 0;
 }
 
+function spawnVictoryCelebration(isGrandFinale = false) {
+    const { width, height } = state;
+    const cx = width * 0.5;
+    const cy = height * 0.45;
+    const count = isGrandFinale ? 68 : 34;
+
+    state.victoryParticles = [];
+    state.victoryRings = [];
+
+    for (let i = 0; i < count; i += 1) {
+        const angle = randomRange(0, Math.PI * 2);
+        const speed = randomRange(isGrandFinale ? 90 : 70, isGrandFinale ? 310 : 210);
+        const colors = isGrandFinale
+            ? ["#ffe8a6", "#f4c464", "#fff4d2", "#8fd1c8"]
+            : ["#ffe39f", "#d9b066", "#cde8ca"];
+        state.victoryParticles.push({
+            x: cx + randomRange(-24, 24),
+            y: cy + randomRange(-24, 24),
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - randomRange(40, 110),
+            size: randomRange(2.5, isGrandFinale ? 5.5 : 4.2),
+            color: colors[i % colors.length],
+            life: 0,
+            maxLife: randomRange(1.4, isGrandFinale ? 2.8 : 2.0)
+        });
+    }
+
+    const ringCount = isGrandFinale ? 3 : 2;
+    for (let r = 0; r < ringCount; r += 1) {
+        state.victoryRings.push({
+            x: cx,
+            y: cy,
+            radius: 16,
+            maxRadius: isGrandFinale ? 260 + r * 70 : 190 + r * 55,
+            delay: r * 0.18,
+            life: 0,
+            maxLife: 1.25
+        });
+    }
+}
+
+function updateVictoryCelebration(dt) {
+    for (let i = state.victoryParticles.length - 1; i >= 0; i -= 1) {
+        const p = state.victoryParticles[i];
+        p.life += dt;
+        if (p.life >= p.maxLife) {
+            state.victoryParticles.splice(i, 1);
+            continue;
+        }
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vy += 260 * dt;
+        p.vx *= Math.pow(0.28, dt);
+    }
+
+    for (let i = state.victoryRings.length - 1; i >= 0; i -= 1) {
+        const ring = state.victoryRings[i];
+        if (ring.delay > 0) {
+            ring.delay = Math.max(0, ring.delay - dt);
+            continue;
+        }
+        ring.life += dt;
+        if (ring.life >= ring.maxLife) {
+            state.victoryRings.splice(i, 1);
+            continue;
+        }
+        const progress = clamp(ring.life / ring.maxLife, 0, 1);
+        ring.radius = 16 + (ring.maxRadius - 16) * (1 - Math.pow(1 - progress, 2));
+    }
+}
+
+function drawVictoryCelebration(ctx) {
+    if (state.victoryRings.length === 0 && state.victoryParticles.length === 0) {
+        return;
+    }
+
+    ctx.save();
+    for (const ring of state.victoryRings) {
+        if (ring.delay > 0) {
+            continue;
+        }
+        const alpha = (1 - clamp(ring.life / ring.maxLife, 0, 1)) * 0.55;
+        ctx.strokeStyle = `rgba(255, 232, 166, ${alpha.toFixed(3)})`;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.arc(ring.x, ring.y, ring.radius, 0, Math.PI * 2);
+        ctx.stroke();
+    }
+
+    for (const p of state.victoryParticles) {
+        const alpha = clamp(1 - p.life / p.maxLife, 0, 1);
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    ctx.restore();
+}
+
 function showHudModal(mode, eyebrow, title, message) {
     const modal = state.ui.hudOverlayModal;
     if (!modal) {
@@ -5149,6 +5255,9 @@ function showHudModal(mode, eyebrow, title, message) {
             nextLabel.textContent = `Continue to Level ${nextLevelId}`;
         }
     }
+    if (state.ui.btnPlayAgain) {
+        state.ui.btnPlayAgain.hidden = !(mode === "success" && state.activeLevel === 3);
+    }
     if (state.ui.btnOverlayRestart) {
         const restartLabel = state.ui.btnOverlayRestart.querySelector(".btn-label");
         if (restartLabel) {
@@ -5156,9 +5265,12 @@ function showHudModal(mode, eyebrow, title, message) {
         }
     }
 
-    modal.classList.remove("is-success", "is-failure");
+    modal.classList.remove("is-success", "is-failure", "is-grand-victory");
     if (mode === "success") {
         modal.classList.add("is-success");
+        if (state.activeLevel === 3) {
+            modal.classList.add("is-grand-victory");
+        }
     } else if (mode === "failure") {
         modal.classList.add("is-failure");
     }
@@ -5173,7 +5285,7 @@ function hideHudModal() {
         return;
     }
 
-    modal.classList.remove("is-visible", "is-success", "is-failure");
+    modal.classList.remove("is-visible", "is-success", "is-failure", "is-grand-victory");
     modal.setAttribute("aria-hidden", "true");
 }
 
@@ -5265,30 +5377,32 @@ function triggerLevelSuccess() {
         : isLevel2
           ? "LEVEL 2 VICTORY"
           : isLevel3
-            ? "LEVEL 3 VICTORY"
+            ? "FINAL GRANDMASTER VICTORY"
             : "CHAPTER COMPLETE";
     const title = isLevel1
         ? "THE CLOCKMAKER'S ATTIC COMPLETE"
         : isLevel2
-          ? "YOU HAVE MASTERED THE CUCKOO METRONOME!"
+          ? "THE UNSYNCHRONIZED CLOCKWORK COMPLETE"
           : isLevel3
-            ? "THE GRANDMASTER'S TIME VAULT COMPLETE!"
+            ? "YOU HAVE MASTERED THE CUCKOO METRONOME!"
             : "Success!";
     const message = isLevel1
-        ? "All 5 Level 1 objectives completed! Level 2 is now unlocked."
+        ? "All 5 Level 1 objectives completed! Level 2 (The Unsynchronized Clockwork) is now unlocked."
         : isLevel2
-          ? "You conquered the Unsynchronized Clockwork! Level 3 (The Grandmaster's Time Vault) is now unlocked."
+          ? "You conquered the unsynchronized pendulums, mixed friction chambers, and cuckoo weights! Level 3 (The Grandmaster's Time Vault) is now unlocked."
           : isLevel3
-            ? "YOU HAVE MASTERED THE CUCKOO METRONOME! You synchronized the Grandmaster's Time Vault from end to end."
+            ? "All three clockwork chapters complete! The Grandmaster's Time Vault has been synchronized and conquered."
             : "You navigated the clockmaker's attic and reached the Exit Door.";
+
+    spawnVictoryCelebration(isLevel3);
 
     showHudStatusBanner(
         isLevel1
             ? "LEVEL 1 VICTORY! Level 2 unlocked."
             : isLevel2
-              ? "YOU HAVE MASTERED THE CUCKOO METRONOME! Level 3 unlocked!"
+              ? "LEVEL 2 VICTORY! Level 3 unlocked."
               : isLevel3
-                ? "LEVEL 3 VICTORY! Grandmaster's Time Vault mastered!"
+                ? "YOU HAVE MASTERED THE CUCKOO METRONOME!"
                 : "SUCCESS! You reached the attic exit door.",
         "success",
         0
@@ -5522,6 +5636,10 @@ function update(dt) {
             checkLevelObjectivesAndHazards(dt);
         }
 
+        if (state.levelOutcome === "success") {
+            updateVictoryCelebration(dt);
+        }
+
         updateHudTelemetry();
     } else {
         state.pendulumPhase += 2.05 * dt;
@@ -5553,6 +5671,9 @@ function render(ctx) {
 
     if (state.currentScreen === "level") {
         renderAtticLevel(ctx);
+        if (state.levelOutcome === "success") {
+            drawVictoryCelebration(ctx);
+        }
         if (state.screenTransitionAlpha > 0) {
             ctx.fillStyle = `rgba(10, 7, 5, ${state.screenTransitionAlpha.toFixed(3)})`;
             ctx.fillRect(0, 0, width, height);
@@ -5759,6 +5880,8 @@ function showScreen(screenName) {
         clearInputKeys();
         state.isPaused = false;
         state.levelOutcome = null;
+        state.victoryParticles = [];
+        state.victoryRings = [];
         state.metronome.isDragging = false;
         state.metronome.draggingMechId = null;
         state.metronome.hoveredMechId = null;
@@ -6065,6 +6188,7 @@ function bindUI() {
     state.ui.btnWeightNode = document.getElementById("btn-weight-node");
     state.ui.btnResume = document.getElementById("btn-resume");
     state.ui.btnNextLevel = document.getElementById("btn-next-level");
+    state.ui.btnPlayAgain = document.getElementById("btn-play-again");
     state.ui.btnOverlayRestart = document.getElementById("btn-overlay-restart");
     state.ui.btnOverlayMenu = document.getElementById("btn-overlay-menu");
     state.ui.hudLevelNumber = document.getElementById("hud-level-number");
@@ -6199,6 +6323,13 @@ function bindUI() {
         state.ui.btnNextLevel.addEventListener("click", () => {
             playMenuClickSound();
             openLevel(state.activeLevel + 1);
+        });
+    }
+
+    if (state.ui.btnPlayAgain) {
+        state.ui.btnPlayAgain.addEventListener("click", () => {
+            playMenuClickSound();
+            openLevel(1);
         });
     }
 
