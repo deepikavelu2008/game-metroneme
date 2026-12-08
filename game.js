@@ -2117,8 +2117,8 @@ function resetLevelEntities() {
         levelCfg.id === 1
             ? LEVEL_ATTIC_LAYOUT.level1Solids
             : levelCfg.id === 2
-                ? LEVEL_ATTIC_LAYOUT.level2Solids
-                : LEVEL_ATTIC_LAYOUT.solids;
+              ? LEVEL_ATTIC_LAYOUT.level2Solids
+              : LEVEL_ATTIC_LAYOUT.solids;
 
     state.levelSolids = sourceSolids.map((solid) => ({
         ...solid,
@@ -2537,7 +2537,7 @@ function updatePlayer(dt) {
     // Horizontal acceleration and deceleration using active surface friction
     const activeProfile =
         CONFIG.frictionProfiles[
-        player.onGround ? player.surfaceFriction || state.frictionMode : state.frictionMode
+            player.onGround ? player.surfaceFriction || state.frictionMode : state.frictionMode
         ] || CONFIG.frictionProfiles.high;
 
     if (moveDir !== 0) {
@@ -3113,8 +3113,8 @@ function drawLevelPendulums(ctx, pendulums) {
         ctx.strokeStyle = isSelectedMech
             ? mechDef.accentGlow
             : p.isMetronome
-                ? "rgba(229, 190, 115, 0.22)"
-                : "rgba(229, 190, 115, 0.1)";
+              ? "rgba(229, 190, 115, 0.22)"
+              : "rgba(229, 190, 115, 0.1)";
         ctx.lineWidth = isSelectedMech ? 1.4 : 1;
         ctx.setLineDash([4, 6]);
         ctx.beginPath();
@@ -3196,8 +3196,8 @@ function drawLevelPendulums(ctx, pendulums) {
                 ctx.strokeStyle = isHovered
                     ? "#fff6d6"
                     : isActive
-                        ? accentColor
-                        : "rgba(229, 190, 115, 0.52)";
+                      ? accentColor
+                      : "rgba(229, 190, 115, 0.52)";
                 ctx.lineWidth = isHovered || isActive ? 2.2 : 1.4;
                 ctx.beginPath();
                 ctx.arc(nodePos.x, nodePos.y, isHovered ? 12 : 9.5, 0, Math.PI * 2);
@@ -3334,17 +3334,17 @@ function drawCuckooObstacles(ctx, obstacles) {
         const obsState = isActiveLevel
             ? getCuckooObstacleState(obs, state.cuckooClockTime)
             : {
-                phase: "inactive",
-                cycleProgress: 0,
-                progress: 0,
-                isBlocking: false,
-                rect: {
-                    x: obs.anchorX - obs.weightW * 0.5,
-                    y: obs.raisedY,
-                    w: obs.weightW,
-                    h: obs.weightH
-                }
-            };
+                  phase: "inactive",
+                  cycleProgress: 0,
+                  progress: 0,
+                  isBlocking: false,
+                  rect: {
+                      x: obs.anchorX - obs.weightW * 0.5,
+                      y: obs.raisedY,
+                      w: obs.weightW,
+                      h: obs.weightH
+                  }
+              };
         const box = obsState.rect;
         const isWarning = isActiveLevel && obsState.phase === "warning";
         const isBlocking =
@@ -3401,10 +3401,10 @@ function drawCuckooObstacles(ctx, obstacles) {
         ctx.strokeStyle = !isActiveLevel
             ? "rgba(182, 137, 66, 0.35)"
             : isWarning
-                ? "#ffaa5c"
-                : obsState.phase === "safe"
-                    ? "#8dc48a"
-                    : CONFIG.palette.brassLight;
+              ? "#ffaa5c"
+              : obsState.phase === "safe"
+                ? "#8dc48a"
+                : CONFIG.palette.brassLight;
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.moveTo(obs.anchorX, hy - 12);
@@ -3420,10 +3420,10 @@ function drawCuckooObstacles(ctx, obstacles) {
         ctx.fillStyle = !isActiveLevel
             ? "rgba(180, 165, 140, 0.45)"
             : isWarning
-                ? "#ff9e52"
-                : isBlocking
-                    ? "#cf766b"
-                    : "#8dc48a";
+              ? "#ff9e52"
+              : isBlocking
+                ? "#cf766b"
+                : "#8dc48a";
         ctx.beginPath();
         ctx.arc(obs.anchorX, hy + 8, 4, 0, Math.PI * 2);
         ctx.fill();
@@ -3434,17 +3434,17 @@ function drawCuckooObstacles(ctx, obstacles) {
         ctx.fillStyle = !isActiveLevel
             ? "rgba(220, 205, 180, 0.52)"
             : isWarning
-                ? "#ffba75"
-                : isBlocking
-                    ? "#eba096"
-                    : "#a9dba6";
+              ? "#ffba75"
+              : isBlocking
+                ? "#eba096"
+                : "#a9dba6";
         const statusTag = !isActiveLevel
             ? "INACTIVE"
             : isWarning
-                ? "WARN"
-                : isBlocking
-                    ? "WAIT"
-                    : "OPEN";
+              ? "WARN"
+              : isBlocking
+                ? "WAIT"
+                : "OPEN";
         ctx.fillText(statusTag, obs.anchorX, hy - 14);
 
         const barW = obs.housingW - 14;
@@ -3722,8 +3722,8 @@ function drawWoodenPlatforms(ctx, solids) {
         ctx.strokeStyle = isZeroFriction
             ? "rgba(156, 219, 250, 0.72)"
             : solid.isMoving
-                ? "#ffe39f"
-                : "rgba(229, 190, 115, 0.52)";
+              ? "#ffe39f"
+              : "rgba(229, 190, 115, 0.52)";
         ctx.lineWidth = solid.isMoving ? 1.8 : 1.5;
         drawRoundedRectPath(ctx, x + 0.5, y + 0.5, w - 1, h - 1, 4);
         ctx.stroke();
@@ -3857,8 +3857,8 @@ function drawExitDoor(ctx, door, elapsedTime) {
         state.activeLevel === 1
             ? areLevel1PreExitObjectivesComplete()
             : state.activeLevel === 2
-                ? getRepositionedMechanismCount() >= 2
-                : true;
+              ? getRepositionedMechanismCount() >= 2
+              : true;
     ctx.fillStyle = exitUnlocked ? "#f4c975" : "#5a4632";
     ctx.strokeStyle = CONFIG.palette.brassDark;
     ctx.lineWidth = 2;
@@ -3896,8 +3896,8 @@ function drawExitDoor(ctx, door, elapsedTime) {
     const plaqueLabel = exitUnlocked
         ? "EXIT"
         : state.activeLevel === 2
-            ? `TUNE 2 MECHS`
-            : "LOCKED";
+          ? `TUNE 2 MECHS`
+          : "LOCKED";
     ctx.fillText(plaqueLabel, centerX, plaqueY + plaqueH * 0.53);
 
     ctx.restore();
@@ -3946,8 +3946,8 @@ function drawPlayer(ctx, player, elapsedTime) {
     const armSwing = isWalking
         ? Math.sin(player.walkCycle) * 4.2
         : isJumping
-            ? clamp(-player.vy * 0.014, -5, 4)
-            : Math.sin(elapsedTime * 2.2) * 1.1;
+          ? clamp(-player.vy * 0.014, -5, 4)
+          : Math.sin(elapsedTime * 2.2) * 1.1;
 
     const lean = isJumping
         ? clamp(player.vx * 0.00032, -0.075, 0.075)
@@ -4573,25 +4573,25 @@ function triggerLevelSuccess() {
     const eyebrow = isLevel1
         ? "LEVEL 1 VICTORY"
         : isLevel2
-            ? "LEVEL 2 VICTORY"
-            : "CHAPTER COMPLETE";
+          ? "LEVEL 2 VICTORY"
+          : "CHAPTER COMPLETE";
     const title = isLevel1
         ? "THE CLOCKMAKER'S ATTIC COMPLETE"
         : isLevel2
-            ? "THE UNSYNCHRONIZED CLOCKWORK COMPLETE"
-            : "Success!";
+          ? "THE UNSYNCHRONIZED CLOCKWORK COMPLETE"
+          : "Success!";
     const message = isLevel1
         ? "All 5 Level 1 objectives completed! You mastered pendulum timing, moving platforms, and friction control."
         : isLevel2
-            ? "You conquered the 3-node metronome, unsynchronized pendulums, mixed friction chambers, and cuckoo weights!"
-            : "You navigated the clockmaker's attic and reached the Exit Door.";
+          ? "You conquered the 3-node metronome, unsynchronized pendulums, mixed friction chambers, and cuckoo weights!"
+          : "You navigated the clockmaker's attic and reached the Exit Door.";
 
     showHudStatusBanner(
         isLevel1
             ? "LEVEL 1 VICTORY! All objectives completed."
             : isLevel2
-                ? "LEVEL 2 VICTORY! The Unsynchronized Clockwork mastered."
-                : "SUCCESS! You reached the attic exit door.",
+              ? "LEVEL 2 VICTORY! The Unsynchronized Clockwork mastered."
+              : "SUCCESS! You reached the attic exit door.",
         "success",
         0
     );
