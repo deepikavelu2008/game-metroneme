@@ -203,17 +203,38 @@
           aria-label="Level 1"
           aria-hidden="true"
         >
-          <header class="level-hud-bar">
-            <div class="hud-badge">
-              <span class="hud-label">CHAPTER</span>
-              <strong id="hud-level-title" class="hud-value">LEVEL 1 &mdash; THE DUSTY PENDULUM</strong>
+          <header class="level-hud-bar" aria-label="Gameplay HUD">
+            <div class="hud-telemetry">
+              <div class="hud-badge">
+                <span class="hud-label">LEVEL</span>
+                <strong id="hud-level-number" class="hud-value">1</strong>
+                <span id="hud-level-title" class="hud-subvalue">THE DUSTY PENDULUM</span>
+              </div>
+
+              <div class="hud-badge">
+                <span class="hud-label">OBJECTIVE</span>
+                <strong id="hud-objective" class="hud-value hud-objective-text">Reach the Exit Door</strong>
+              </div>
+
+              <div class="hud-badge">
+                <span class="hud-label">TEMPO</span>
+                <span id="hud-tempo-dot" class="tempo-dot" aria-hidden="true"></span>
+                <strong id="hud-level-bpm" class="hud-value">72 BPM</strong>
+              </div>
+
+              <div class="hud-badge">
+                <span class="hud-label">FRICTION</span>
+                <strong id="hud-friction" class="hud-value hud-friction-badge">WOOD GRIP (HIGH)</strong>
+              </div>
             </div>
 
             <div class="hud-controls">
-              <div class="hud-badge">
-                <span class="hud-label">TEMPO</span>
-                <strong id="hud-level-bpm" class="hud-value">72 BPM</strong>
-              </div>
+              <button id="btn-pause" class="hud-btn" type="button" aria-pressed="false">
+                Pause
+              </button>
+              <button id="btn-restart" class="hud-btn" type="button">
+                Restart
+              </button>
               <button id="btn-hud-sound" class="hud-btn" type="button" aria-pressed="true">
                 Sound: ON
               </button>
@@ -222,6 +243,62 @@
               </button>
             </div>
           </header>
+
+          <div
+            id="hud-status-banner"
+            class="hud-status-banner"
+            role="status"
+            aria-live="polite"
+          ></div>
+
+          <!-- Pause & Outcome Overlay -->
+          <div
+            id="hud-overlay-modal"
+            class="hud-modal"
+            aria-hidden="true"
+          >
+            <div class="hud-modal-card">
+              <div class="brass-rivet rivet-tl" aria-hidden="true"></div>
+              <div class="brass-rivet rivet-tr" aria-hidden="true"></div>
+              <div class="brass-rivet rivet-bl" aria-hidden="true"></div>
+              <div class="brass-rivet rivet-br" aria-hidden="true"></div>
+
+              <p id="hud-modal-eyebrow" class="eyebrow">CLOCKWORK PAUSED</p>
+              <h2 id="hud-modal-title" class="panel-title">Game Paused</h2>
+              <p id="hud-modal-message" class="hud-modal-message">
+                Take a breath, clockmaker. Resume when ready to keep the beat.
+              </p>
+
+              <div class="hud-modal-actions">
+                <button id="btn-resume" class="menu-btn menu-btn-primary menu-btn-compact" type="button">
+                  <span class="btn-ornament" aria-hidden="true">&#9654;</span>
+                  <span class="btn-label">Resume</span>
+                </button>
+                <button id="btn-overlay-restart" class="menu-btn menu-btn-compact" type="button">
+                  <span class="btn-ornament" aria-hidden="true">&#8635;</span>
+                  <span class="btn-label">Restart</span>
+                </button>
+                <button id="btn-overlay-menu" class="menu-btn menu-btn-compact" type="button">
+                  <span class="btn-ornament" aria-hidden="true">&larr;</span>
+                  <span class="btn-label">Main Menu</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <footer class="hud-instructions-bar" aria-label="Controls and Instructions">
+            <span><kbd>A</kbd>/<kbd>D</kbd> or <kbd>&larr;</kbd>/<kbd>&rarr;</kbd> Move</span>
+            <span class="hud-sep" aria-hidden="true">&bull;</span>
+            <span><kbd>Space</kbd> Jump</span>
+            <span class="hud-sep" aria-hidden="true">&bull;</span>
+            <span><kbd>P</kbd> Pause/Resume</span>
+            <span class="hud-sep" aria-hidden="true">&bull;</span>
+            <span><kbd>R</kbd> Restart</span>
+            <span class="hud-sep" aria-hidden="true">&bull;</span>
+            <span><kbd>M</kbd> Sound</span>
+            <span class="hud-sep" aria-hidden="true">&bull;</span>
+            <span class="hud-goal-hint">Avoid swinging pendulums &amp; reach the EXIT door</span>
+          </footer>
         </section>
       </div>
     </div>

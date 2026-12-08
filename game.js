@@ -15,24 +15,28 @@ const CONFIG = {
         1: {
             id: 1,
             title: "THE DUSTY PENDULUM",
+            objective: "Reach the Exit Door",
             bpm: 72,
             unlocked: true
         },
         2: {
             id: 2,
             title: "TWIN ESCAPEMENT",
+            objective: "Reach the Exit Door",
             bpm: 92,
             unlocked: false
         },
         3: {
             id: 3,
             title: "BELFRY GEARWORKS",
+            objective: "Reach the Exit Door",
             bpm: 112,
             unlocked: false
         },
         4: {
             id: 4,
             title: "MIDNIGHT CUCKOO",
+            objective: "Reach the Exit Door",
             bpm: 128,
             unlocked: false
         }
@@ -93,7 +97,7 @@ const LEVEL_ATTIC_LAYOUT = {
     ],
     pendulums: [
         { id: "pendulumMain", pivotX: 522, pivotY: 68, length: 242, bobRadius: 22, maxAngle: 0.38, phaseOffset: 0 },
-        { id: "pendulumRight", pivotX: 936, pivotY: 68, length: 204, bobRadius: 19, maxAngle: 0.34, phaseOffset: Math.PI }
+        { id: "pendulumRight", pivotX: 936, pivotY: 68, length: 184, bobRadius: 19, maxAngle: 0.34, phaseOffset: Math.PI }
     ],
     gears: [
         { x: 170, y: 432, outerRadius: 54, innerRadius: 18, teeth: 14, rotation: 0.2, speed: 0.45 },
@@ -145,6 +149,10 @@ const state = {
     ambientGears: [],
     currentScreen: "menu",
     activeLevel: 1,
+    isPaused: false,
+    levelOutcome: null,
+    statusBannerTimer: 0,
+    lastFrictionKey: "",
     soundEnabled: true,
     audioCtx: null,
     pendulumPhase: 0,
@@ -191,8 +199,22 @@ const state = {
         btnInstructionsBack: null,
         btnLevelBack: null,
         btnHudSound: null,
+        btnPause: null,
+        btnRestart: null,
+        btnResume: null,
+        btnOverlayRestart: null,
+        btnOverlayMenu: null,
+        hudLevelNumber: null,
         hudLevelTitle: null,
+        hudObjective: null,
+        hudTempoDot: null,
         hudLevelBpm: null,
+        hudFriction: null,
+        hudStatusBanner: null,
+        hudOverlayModal: null,
+        hudModalEyebrow: null,
+        hudModalTitle: null,
+        hudModalMessage: null,
         levelFeedback: null,
         levelCards: []
     }
@@ -884,6 +906,14 @@ function aabbOverlaps(a, b) {
         a.y < b.y + b.h &&
         a.y + a.h > b.y
     );
+}
+
+function circleOverlapsRect(cx, cy, radius, rect) {
+    const closestX = clamp(cx, rect.x, rect.x + rect.w);
+    const closestY = clamp(cy, rect.y, rect.y + rect.h);
+    const dx = cx - closestX;
+    const dy = cy - closestY;
+    return dx * dx + dy * dy <= radius * radius;
 }
 
 function drawRoundedRectPath(ctx, x, y, w, h, radius) {
@@ -1891,6 +1921,233 @@ function renderAtticLevel(ctx) {
 }
 
 /* -------------------------------------------------------------------------- */
+/* Gameplay HUD, Pause/Resume/Restart & Success/Failure Outcomes              */
+/* -------------------------------------------------------------------------- */
+
+function getFrictionState() {
+    const player = state.player;
+    const moveDir = (state.keys.right ? 1 : 0) - (state.keys.left ? 1 : 0);
+
+    if (!player.onGround) {
+        return { key: "low", text: "AIR DRIFT (LOW)", cls: "is-low" };
+    }
+    if (moveDir === 0 && Math.abs(player.vx) > 10) {
+        return { key: "braking", text: "BRAKING (DECEL)", cls: "is-braking" };
+    }
+    return { key: "high", text: "WOOD GRIP (HIGH)", cls: "is-high" };
+}
+
+function updateHudTelemetry() {
+    if (state.ui.hudFriction) {
+        const friction = getFrictionState();
+        if (state.lastFrictionKey !== friction.key) {
+            state.lastFrictionKey = friction.key;
+            state.ui.hudFriction.textContent = friction.text;
+            state.ui.hudFriction.classList.remove("is-high", "is-braking", "is-low");
+            state.ui.hudFriction.classList.add(friction.cls);
+        }
+    }
+
+    if (state.ui.hudTempoDot) {
+        const onBeat = !state.isPaused && Math.abs(Math.sin(state.pendulumPhase)) < 0.28;
+        state.ui.hudTempoDot.classList.toggle("is-beat", onBeat);
+    }
+}
+
+function showHudStatusBanner(message, variant = "info", duration = 2.6) {
+    const banner = state.ui.hudStatusBanner;
+    if (!banner) {
+        return;
+    }
+
+    banner.textContent = message;
+    banner.classList.remove("is-success", "is-failure", "is-info");
+    banner.classList.add(`is-${variant}`, "is-visible");
+    state.statusBannerTimer = duration;
+}
+
+function hideHudStatusBanner() {
+    const banner = state.ui.hudStatusBanner;
+    if (!banner) {
+        return;
+    }
+
+    banner.classList.remove("is-visible", "is-success", "is-failure", "is-info");
+    state.statusBannerTimer = 0;
+}
+
+function showHudModal(mode, eyebrow, title, message) {
+    const modal = state.ui.hudOverlayModal;
+    if (!modal) {
+        return;
+    }
+
+    if (state.ui.hudModalEyebrow) {
+        state.ui.hudModalEyebrow.textContent = eyebrow;
+    }
+    if (state.ui.hudModalTitle) {
+        state.ui.hudModalTitle.textContent = title;
+    }
+    if (state.ui.hudModalMessage) {
+        state.ui.hudModalMessage.textContent = message;
+    }
+    if (state.ui.btnResume) {
+        state.ui.btnResume.hidden = mode !== "pause";
+    }
+
+    modal.classList.remove("is-success", "is-failure");
+    if (mode === "success") {
+        modal.classList.add("is-success");
+    } else if (mode === "failure") {
+        modal.classList.add("is-failure");
+    }
+
+    modal.classList.add("is-visible");
+    modal.setAttribute("aria-hidden", "false");
+}
+
+function hideHudModal() {
+    const modal = state.ui.hudOverlayModal;
+    if (!modal) {
+        return;
+    }
+
+    modal.classList.remove("is-visible", "is-success", "is-failure");
+    modal.setAttribute("aria-hidden", "true");
+}
+
+function updatePauseButtonUI() {
+    if (!state.ui.btnPause) {
+        return;
+    }
+
+    state.ui.btnPause.textContent = state.isPaused ? "Resume" : "Pause";
+    state.ui.btnPause.setAttribute("aria-pressed", String(state.isPaused));
+    state.ui.btnPause.classList.toggle("is-active-toggle", state.isPaused);
+}
+
+function pauseGame() {
+    if (state.currentScreen !== "level" || state.levelOutcome !== null || state.isPaused) {
+        return;
+    }
+
+    state.isPaused = true;
+    clearInputKeys();
+    updatePauseButtonUI();
+    playMenuClickSound();
+    showHudStatusBanner("Game paused", "info", 1.8);
+    showHudModal(
+        "pause",
+        "CLOCKWORK PAUSED",
+        "Game Paused",
+        "Take a breath, clockmaker. Resume when ready to keep the beat."
+    );
+}
+
+function resumeGame() {
+    if (state.currentScreen !== "level" || state.levelOutcome !== null || !state.isPaused) {
+        return;
+    }
+
+    state.isPaused = false;
+    updatePauseButtonUI();
+    hideHudModal();
+    playMenuClickSound();
+    showHudStatusBanner("Game resumed — reach the Exit Door!", "info", 1.8);
+    if (document.activeElement && typeof document.activeElement.blur === "function") {
+        document.activeElement.blur();
+    }
+}
+
+function togglePause() {
+    if (state.isPaused) {
+        resumeGame();
+    } else {
+        pauseGame();
+    }
+}
+
+function triggerLevelSuccess() {
+    if (state.levelOutcome !== null) {
+        return;
+    }
+
+    state.levelOutcome = "success";
+    state.isPaused = true;
+    clearInputKeys();
+    updatePauseButtonUI();
+
+    if (state.ui.hudObjective) {
+        state.ui.hudObjective.textContent = "Exit Door Reached!";
+    }
+
+    playTone(523.25, 0.14, "sine", 0.08, 0);
+    playTone(659.25, 0.14, "sine", 0.08, 0.1);
+    playTone(783.99, 0.24, "sine", 0.09, 0.2);
+
+    showHudStatusBanner("SUCCESS! You reached the attic exit door.", "success", 0);
+    showHudModal(
+        "success",
+        "CHAPTER COMPLETE",
+        "Success!",
+        "You navigated the clockmaker's attic and reached the Exit Door."
+    );
+}
+
+function triggerLevelFailure(reason) {
+    if (state.levelOutcome !== null) {
+        return;
+    }
+
+    state.levelOutcome = "failure";
+    state.isPaused = true;
+    clearInputKeys();
+    updatePauseButtonUI();
+
+    if (state.ui.hudObjective) {
+        state.ui.hudObjective.textContent = "Failed — Restart to Retry";
+    }
+
+    playTone(196, 0.16, "sawtooth", 0.05, 0);
+    playTone(146.83, 0.24, "sawtooth", 0.05, 0.14);
+
+    showHudStatusBanner(`FAILURE! ${reason}`, "failure", 0);
+    showHudModal(
+        "failure",
+        "RHYTHM BROKEN",
+        "Failure",
+        `${reason} Press Restart to try again.`
+    );
+}
+
+function checkLevelObjectivesAndHazards() {
+    if (aabbOverlaps(state.player, LEVEL_ATTIC_LAYOUT.exitDoor)) {
+        triggerLevelSuccess();
+        return;
+    }
+
+    if (state.player.y > WORLD.height) {
+        triggerLevelFailure("You fell out of the attic.");
+        return;
+    }
+
+    for (const p of LEVEL_ATTIC_LAYOUT.pendulums) {
+        const angle = Math.sin(state.pendulumPhase + p.phaseOffset) * p.maxAngle;
+        const bobX = p.pivotX + Math.sin(angle) * p.length;
+        const bobY = p.pivotY + Math.cos(angle) * p.length;
+        if (circleOverlapsRect(bobX, bobY, p.bobRadius * 0.8, state.player)) {
+            triggerLevelFailure("Struck by a swinging pendulum.");
+            return;
+        }
+    }
+}
+
+function restartLevel() {
+    openLevel(state.activeLevel, true);
+    showHudStatusBanner("Level restarted — reach the Exit Door!", "info", 2.2);
+}
+
+/* -------------------------------------------------------------------------- */
 /* Core Update & Render Loop                                                  */
 /* -------------------------------------------------------------------------- */
 
@@ -1903,23 +2160,36 @@ function update(dt) {
         (targetClockXRatio - state.clockCenterXRatio) * Math.min(1, dt * 7);
 
     const activeConfig = CONFIG.levels[state.activeLevel] || CONFIG.levels[1];
-    const pendulumRate =
-        state.currentScreen === "level"
-            ? (activeConfig.bpm / 60) * Math.PI
-            : 2.05;
 
-    state.pendulumPhase += pendulumRate * dt;
+    if (state.currentScreen === "level") {
+        if (state.statusBannerTimer > 0) {
+            state.statusBannerTimer = Math.max(0, state.statusBannerTimer - dt);
+            if (state.statusBannerTimer === 0 && state.levelOutcome === null) {
+                hideHudStatusBanner();
+            }
+        }
+
+        if (!state.isPaused && state.levelOutcome === null) {
+            const pendulumRate = (activeConfig.bpm / 60) * Math.PI;
+            state.pendulumPhase += pendulumRate * dt;
+
+            for (const gear of state.levelGears) {
+                gear.rotation += gear.speed * dt;
+            }
+
+            updatePlayer(dt);
+            checkLevelObjectivesAndHazards();
+        }
+
+        updateHudTelemetry();
+    } else {
+        state.pendulumPhase += 2.05 * dt;
+    }
+
     state.clockGearRotation += 0.16 * dt;
 
     for (const gear of state.ambientGears) {
         gear.rotation += gear.speed * dt;
-    }
-
-    if (state.currentScreen === "level") {
-        for (const gear of state.levelGears) {
-            gear.rotation += gear.speed * dt;
-        }
-        updatePlayer(dt);
     }
 
     for (const mote of state.dustMotes) {
@@ -1993,6 +2263,11 @@ function showScreen(screenName) {
 
     if (screenName !== "level") {
         clearInputKeys();
+        state.isPaused = false;
+        state.levelOutcome = null;
+        hideHudModal();
+        hideHudStatusBanner();
+        updatePauseButtonUI();
     }
 
     state.currentScreen = screenName;
@@ -2036,7 +2311,7 @@ function toggleSound() {
     }
 }
 
-function openLevel(levelNumber) {
+function openLevel(levelNumber, isRestart = false) {
     const levelConfig = CONFIG.levels[levelNumber];
     if (!levelConfig || !levelConfig.unlocked) {
         if (state.ui.levelFeedback) {
@@ -2049,20 +2324,38 @@ function openLevel(levelNumber) {
 
     state.activeLevel = levelConfig.id;
     state.pendulumPhase = 0;
+    state.isPaused = false;
+    state.levelOutcome = null;
+    state.lastFrictionKey = "";
     resetLevelEntities();
+    hideHudModal();
+    hideHudStatusBanner();
+    updatePauseButtonUI();
 
+    if (state.ui.hudLevelNumber) {
+        state.ui.hudLevelNumber.textContent = String(levelConfig.id);
+    }
     if (state.ui.hudLevelTitle) {
-        state.ui.hudLevelTitle.textContent = `LEVEL ${levelConfig.id} — ${levelConfig.title}`;
+        state.ui.hudLevelTitle.textContent = levelConfig.title;
+    }
+    if (state.ui.hudObjective) {
+        state.ui.hudObjective.textContent = levelConfig.objective;
     }
     if (state.ui.hudLevelBpm) {
         state.ui.hudLevelBpm.textContent = `${levelConfig.bpm} BPM`;
     }
 
+    updateHudTelemetry();
+
     if (document.activeElement && typeof document.activeElement.blur === "function") {
         document.activeElement.blur();
     }
 
-    playCuckooChime();
+    if (isRestart) {
+        playMenuClickSound();
+    } else {
+        playCuckooChime();
+    }
     showScreen("level");
 }
 
@@ -2079,6 +2372,20 @@ function handleKeyDown(event) {
     }
 
     if (state.currentScreen === "level") {
+        if ((event.key === "p" || event.key === "P") && !event.repeat) {
+            togglePause();
+            return;
+        }
+
+        if ((event.key === "r" || event.key === "R") && !event.repeat) {
+            restartLevel();
+            return;
+        }
+
+        if (state.isPaused || state.levelOutcome !== null) {
+            return;
+        }
+
         if (event.key === "ArrowLeft" || event.key === "a" || event.key === "A") {
             event.preventDefault();
             state.keys.left = true;
@@ -2123,8 +2430,22 @@ function bindUI() {
     state.ui.btnInstructionsBack = document.getElementById("btn-instructions-back");
     state.ui.btnLevelBack = document.getElementById("btn-level-back");
     state.ui.btnHudSound = document.getElementById("btn-hud-sound");
+    state.ui.btnPause = document.getElementById("btn-pause");
+    state.ui.btnRestart = document.getElementById("btn-restart");
+    state.ui.btnResume = document.getElementById("btn-resume");
+    state.ui.btnOverlayRestart = document.getElementById("btn-overlay-restart");
+    state.ui.btnOverlayMenu = document.getElementById("btn-overlay-menu");
+    state.ui.hudLevelNumber = document.getElementById("hud-level-number");
     state.ui.hudLevelTitle = document.getElementById("hud-level-title");
+    state.ui.hudObjective = document.getElementById("hud-objective");
+    state.ui.hudTempoDot = document.getElementById("hud-tempo-dot");
     state.ui.hudLevelBpm = document.getElementById("hud-level-bpm");
+    state.ui.hudFriction = document.getElementById("hud-friction");
+    state.ui.hudStatusBanner = document.getElementById("hud-status-banner");
+    state.ui.hudOverlayModal = document.getElementById("hud-overlay-modal");
+    state.ui.hudModalEyebrow = document.getElementById("hud-modal-eyebrow");
+    state.ui.hudModalTitle = document.getElementById("hud-modal-title");
+    state.ui.hudModalMessage = document.getElementById("hud-modal-message");
     state.ui.levelFeedback = document.getElementById("level-feedback");
     state.ui.levelCards = Array.from(document.querySelectorAll(".level-card"));
 
@@ -2172,6 +2493,29 @@ function bindUI() {
 
     if (state.ui.btnLevelBack) {
         state.ui.btnLevelBack.addEventListener("click", () => {
+            playMenuClickSound();
+            showScreen("menu");
+        });
+    }
+
+    if (state.ui.btnPause) {
+        state.ui.btnPause.addEventListener("click", togglePause);
+    }
+
+    if (state.ui.btnRestart) {
+        state.ui.btnRestart.addEventListener("click", restartLevel);
+    }
+
+    if (state.ui.btnResume) {
+        state.ui.btnResume.addEventListener("click", resumeGame);
+    }
+
+    if (state.ui.btnOverlayRestart) {
+        state.ui.btnOverlayRestart.addEventListener("click", restartLevel);
+    }
+
+    if (state.ui.btnOverlayMenu) {
+        state.ui.btnOverlayMenu.addEventListener("click", () => {
             playMenuClickSound();
             showScreen("menu");
         });

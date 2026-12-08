@@ -501,14 +501,14 @@ kbd {
 }
 
 /* -------------------------------------------------------------------------- */
-/* Level 1 HUD & Stage Banner                                                 */
+/* Gameplay HUD, Status Messages, Pause/Outcome Modal & Instructions          */
 /* -------------------------------------------------------------------------- */
 
 .ui-screen-hud {
   flex-direction: column;
-  justify-content: flex-start;
+  justify-content: space-between;
   align-items: stretch;
-  padding: 10px 14px;
+  padding: clamp(8px, 1.4vw, 14px);
 }
 
 .level-hud-bar {
@@ -516,12 +516,21 @@ kbd {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 7px 14px;
+  gap: 8px 14px;
+  padding: 8px 14px;
   border-radius: 8px;
-  border: 1px solid rgba(182, 137, 66, 0.38);
-  background: rgba(14, 10, 8, 0.76);
-  backdrop-filter: blur(5px);
+  border: 1px solid rgba(182, 137, 66, 0.44);
+  background: rgba(14, 10, 8, 0.84);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.hud-telemetry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
 }
 
 .hud-controls {
@@ -532,31 +541,77 @@ kbd {
 }
 
 .hud-badge {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 9px;
+  border-radius: 5px;
+  background: rgba(28, 20, 14, 0.72);
+  border: 1px solid rgba(182, 137, 66, 0.24);
 }
 
 .hud-label {
-  font-size: 0.68rem;
-  letter-spacing: 0.18em;
+  font-size: 0.66rem;
+  letter-spacing: 0.16em;
   color: var(--brass-mid);
 }
 
 .hud-value {
-  font-size: 0.88rem;
-  letter-spacing: 0.05em;
+  font-size: 0.84rem;
+  letter-spacing: 0.04em;
   color: var(--brass-bright);
 }
 
+.hud-subvalue {
+  font-size: 0.76rem;
+  color: var(--ivory-muted);
+}
+
+.hud-objective-text {
+  color: var(--ivory-text);
+  font-weight: 600;
+}
+
+.tempo-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--brass-bright);
+  box-shadow: 0 0 8px rgba(229, 190, 115, 0.75);
+  transition: transform 110ms ease, opacity 110ms ease;
+}
+
+.tempo-dot.is-beat {
+  transform: scale(1.45);
+  background: #ffe7ad;
+  box-shadow: 0 0 14px rgba(255, 231, 173, 0.95);
+}
+
+.hud-friction-badge {
+  font-size: 0.78rem;
+}
+
+.hud-friction-badge.is-high {
+  color: var(--sage-on);
+}
+
+.hud-friction-badge.is-braking {
+  color: #f0b85b;
+}
+
+.hud-friction-badge.is-low {
+  color: #88b8d9;
+}
+
 .hud-btn {
-  padding: 7px 13px;
+  padding: 7px 12px;
   border-radius: 6px;
   border: 1px solid rgba(182, 137, 66, 0.48);
-  background: rgba(39, 28, 19, 0.9);
+  background: rgba(39, 28, 19, 0.92);
   color: var(--ivory-text);
   font-family: inherit;
-  font-size: 0.82rem;
+  font-size: 0.81rem;
+  font-weight: 600;
   cursor: pointer;
   transition:
     transform 180ms var(--transition-ease),
@@ -570,8 +625,159 @@ kbd {
   outline: none;
   transform: translateY(-1px);
   border-color: var(--brass-bright);
-  background: rgba(68, 49, 31, 0.95);
+  background: rgba(68, 49, 31, 0.96);
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45), 0 0 12px var(--brass-glow);
+}
+
+.hud-btn.is-active-toggle {
+  border-color: var(--brass-bright);
+  background: rgba(96, 67, 30, 0.95);
+  color: #fff5df;
+}
+
+/* Status Banner (Success / Failure / Info) */
+.hud-status-banner {
+  align-self: center;
+  margin-top: 8px;
+  margin-bottom: auto;
+  padding: 8px 18px;
+  border-radius: 7px;
+  border: 1px solid rgba(182, 137, 66, 0.5);
+  background: rgba(18, 13, 10, 0.9);
+  color: var(--ivory-text);
+  font-size: 0.88rem;
+  letter-spacing: 0.03em;
+  text-align: center;
+  opacity: 0;
+  transform: translateY(-8px);
+  pointer-events: none;
+  transition:
+    opacity 240ms var(--transition-ease),
+    transform 240ms var(--transition-ease);
+}
+
+.hud-status-banner.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.hud-status-banner.is-success {
+  border-color: rgba(141, 196, 138, 0.72);
+  color: #d7f2d5;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55), 0 0 18px rgba(141, 196, 138, 0.2);
+}
+
+.hud-status-banner.is-failure {
+  border-color: rgba(207, 118, 107, 0.78);
+  color: #ffd9d4;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55), 0 0 18px rgba(207, 118, 107, 0.24);
+}
+
+/* Pause & Outcome Modal */
+.hud-modal {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(6, 4, 3, 0.58);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 260ms var(--transition-ease),
+    visibility 0s linear 260ms;
+}
+
+.hud-modal.is-visible {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition:
+    opacity 260ms var(--transition-ease),
+    visibility 0s linear 0s;
+}
+
+.hud-modal-card {
+  position: relative;
+  width: min(100%, 420px);
+  padding: 26px 24px 24px;
+  border-radius: 10px;
+  text-align: center;
+  background: linear-gradient(180deg, rgba(35, 25, 18, 0.94) 0%, rgba(16, 11, 9, 0.96) 100%);
+  border: 1px solid rgba(229, 190, 115, 0.55);
+  box-shadow:
+    inset 0 0 0 1px rgba(229, 190, 115, 0.14),
+    0 22px 60px rgba(0, 0, 0, 0.85);
+}
+
+.hud-modal.is-success .hud-modal-card {
+  border-color: rgba(141, 196, 138, 0.78);
+}
+
+.hud-modal.is-failure .hud-modal-card {
+  border-color: rgba(207, 118, 107, 0.8);
+}
+
+.hud-modal-message {
+  margin-top: 10px;
+  font-size: 0.92rem;
+  line-height: 1.48;
+  color: var(--ivory-muted);
+}
+
+.hud-modal-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.hud-modal-actions .menu-btn-compact {
+  width: 100%;
+}
+
+/* Readable Bottom Instructions Bar */
+.hud-instructions-bar {
+  align-self: center;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 10px;
+  padding: 7px 14px;
+  border-radius: 7px;
+  border: 1px solid rgba(182, 137, 66, 0.36);
+  background: rgba(14, 10, 8, 0.84);
+  color: var(--ivory-text);
+  font-size: 0.79rem;
+  line-height: 1.35;
+  text-align: center;
+  backdrop-filter: blur(5px);
+}
+
+.hud-sep {
+  color: var(--brass-mid);
+}
+
+.hud-goal-hint {
+  color: var(--brass-bright);
+  font-style: italic;
+}
+
+@media (max-width: 900px) {
+  .level-hud-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .hud-telemetry,
+  .hud-controls {
+    justify-content: center;
+  }
 }
 
 @media (max-width: 560px) {
@@ -586,5 +792,15 @@ kbd {
 
   .menu-btn {
     padding: 11px 13px;
+  }
+
+  .hud-subvalue,
+  .hud-sep {
+    display: none;
+  }
+
+  .hud-instructions-bar {
+    font-size: 0.72rem;
+    padding: 6px 10px;
   }
 }
