@@ -156,10 +156,25 @@ body {
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
 }
 
-.rivet-tl { top: 11px; left: 11px; }
-.rivet-tr { top: 11px; right: 11px; }
-.rivet-bl { bottom: 11px; left: 11px; }
-.rivet-br { bottom: 11px; right: 11px; }
+.rivet-tl {
+  top: 11px;
+  left: 11px;
+}
+
+.rivet-tr {
+  top: 11px;
+  right: 11px;
+}
+
+.rivet-bl {
+  bottom: 11px;
+  left: 11px;
+}
+
+.rivet-br {
+  bottom: 11px;
+  right: 11px;
+}
 
 /* -------------------------------------------------------------------------- */
 /* Title & Typography                                                         */
@@ -270,12 +285,10 @@ body {
   left: -110%;
   width: 65%;
   height: 100%;
-  background: linear-gradient(
-    105deg,
-    transparent 0%,
-    rgba(245, 214, 152, 0.16) 50%,
-    transparent 100%
-  );
+  background: linear-gradient(105deg,
+      transparent 0%,
+      rgba(245, 214, 152, 0.16) 50%,
+      transparent 100%);
   transition: transform 480ms var(--transition-ease);
   pointer-events: none;
 }
@@ -493,8 +506,9 @@ kbd {
 
 .ui-screen-hud {
   flex-direction: column;
-  justify-content: space-between;
+  justify-content: flex-start;
   align-items: stretch;
+  padding: 10px 14px;
 }
 
 .level-hud-bar {
@@ -503,11 +517,11 @@ kbd {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 10px 14px;
+  padding: 7px 14px;
   border-radius: 8px;
-  border: 1px solid rgba(182, 137, 66, 0.4);
-  background: rgba(16, 12, 9, 0.82);
-  backdrop-filter: blur(6px);
+  border: 1px solid rgba(182, 137, 66, 0.38);
+  background: rgba(14, 10, 8, 0.76);
+  backdrop-filter: blur(5px);
 }
 
 .hud-controls {
@@ -558,30 +572,6 @@ kbd {
   border-color: var(--brass-bright);
   background: rgba(68, 49, 31, 0.95);
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45), 0 0 12px var(--brass-glow);
-}
-
-.level-stage-banner {
-  align-self: center;
-  margin-bottom: clamp(18px, 5vh, 48px);
-  padding: 16px 24px;
-  border-radius: 8px;
-  border: 1px solid rgba(182, 137, 66, 0.42);
-  background: rgba(16, 12, 9, 0.78);
-  text-align: center;
-  max-width: 520px;
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.65);
-}
-
-.stage-heading {
-  font-size: clamp(1.2rem, 2.5vw, 1.55rem);
-  color: var(--brass-bright);
-  margin-bottom: 6px;
-}
-
-.stage-subtext {
-  font-size: 0.88rem;
-  color: var(--ivory-muted);
-  line-height: 1.4;
 }
 
 @media (max-width: 560px) {
