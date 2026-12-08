@@ -392,6 +392,38 @@ body {
   flex: 0 1 auto;
 }
 
+.volume-control-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  border-radius: 6px;
+  border: 1px solid rgba(182, 137, 66, 0.32);
+  background: rgba(28, 20, 14, 0.72);
+}
+
+.volume-label {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--ivory-text);
+  white-space: nowrap;
+}
+
+.volume-slider {
+  flex: 1;
+  min-width: 90px;
+  accent-color: var(--brass-bright);
+  cursor: pointer;
+}
+
+.volume-value {
+  min-width: 38px;
+  text-align: right;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--brass-bright);
+}
+
 /* -------------------------------------------------------------------------- */
 /* Level Selection Grid                                                       */
 /* -------------------------------------------------------------------------- */
@@ -714,6 +746,28 @@ kbd {
     border-color 180ms var(--transition-ease),
     background-color 180ms var(--transition-ease),
     box-shadow 180ms var(--transition-ease);
+}
+
+.hud-volume-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(182, 137, 66, 0.36);
+  background: rgba(28, 20, 14, 0.86);
+}
+
+.volume-slider-compact {
+  width: 68px;
+  min-width: 68px;
+}
+
+.volume-value-compact {
+  min-width: 32px;
+  text-align: right;
+  font-weight: 700;
+  color: var(--brass-bright);
 }
 
 .hud-btn:hover,

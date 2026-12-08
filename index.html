@@ -53,7 +53,7 @@
               >
                 <span class="btn-ornament" aria-hidden="true">&#9881;</span>
                 <span class="btn-label">Level Selection</span>
-                <span class="btn-meta">4 Chapters</span>
+                <span class="btn-meta">2 Chapters</span>
               </button>
 
               <button
@@ -74,8 +74,23 @@
               >
                 <span class="btn-ornament" aria-hidden="true">&#9834;</span>
                 <span class="btn-label">Sound</span>
-                <span id="sound-status" class="btn-status is-on">ON</span>
+                <span id="sound-status" class="btn-status is-on">UNMUTED</span>
               </button>
+
+              <div class="volume-control-row" aria-label="Master Volume Control">
+                <label class="volume-label" for="slider-master-volume">Master Volume</label>
+                <input
+                  id="slider-master-volume"
+                  class="volume-slider"
+                  type="range"
+                  min="0"
+                  max="100"
+                  step="5"
+                  value="75"
+                  aria-label="Master Volume"
+                />
+                <span id="menu-volume-value" class="volume-value">75%</span>
+              </div>
             </nav>
           </div>
         </section>
@@ -253,6 +268,20 @@
               <button id="btn-hud-sound" class="hud-btn" type="button" aria-pressed="true">
                 Sound: ON
               </button>
+              <label class="hud-volume-control" for="slider-hud-volume" aria-label="HUD Master Volume">
+                <span class="hud-label">VOL</span>
+                <input
+                  id="slider-hud-volume"
+                  class="volume-slider volume-slider-compact"
+                  type="range"
+                  min="0"
+                  max="100"
+                  step="5"
+                  value="75"
+                  aria-label="Master Volume"
+                />
+                <span id="hud-volume-value" class="hud-subvalue volume-value-compact">75%</span>
+              </label>
               <button id="btn-level-back" class="hud-btn" type="button">
                 Main Menu
               </button>

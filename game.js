@@ -12,6 +12,7 @@ const CONFIG = {
     maxDpr: 2,
     dustCount: 42,
     progressStorageKey: "cuckoo_metronome_progress_v1",
+    audioStorageKey: "cuckoo_metronome_audio_v1",
     metronome: {
         defaultNodeIndex: 1,
         minRatio: 0.36,
@@ -559,7 +560,17 @@ const state = {
     frictionPulseTimer: 0,
     seenFrictionModes: { high: false, zero: false },
     soundEnabled: true,
+    masterVolume: 0.75,
     audioCtx: null,
+    audioMasterGain: null,
+    audioAmbienceGain: null,
+    audioAmbienceOsc: null,
+    audioAmbienceFilter: null,
+    audioAmbienceTickTimer: 0,
+    audioUnlocked: false,
+    audioNoiseBuffer: null,
+    platformGlideSoundTimer: 0,
+    platformPrevVelSign: {},
     pendulumPhase: 0,
     activeMechanismId: "mechA",
     mechanisms: {},
@@ -637,10 +648,14 @@ const state = {
         btnInstructions: null,
         btnSound: null,
         soundStatus: null,
+        sliderMasterVolume: null,
+        menuVolumeValue: null,
         btnLevelsBack: null,
         btnInstructionsBack: null,
         btnLevelBack: null,
         btnHudSound: null,
+        sliderHudVolume: null,
+        hudVolumeValue: null,
         btnPause: null,
         btnRestart: null,
         btnMechSelect: null,
@@ -694,14 +709,105 @@ function moveToward(current, target, maxDelta) {
 }
 
 /* -------------------------------------------------------------------------- */
-/* Audio Helpers (Web Audio Clockmaker Feedback)                              */
+/* Audio System (Web Audio API Clockwork Sound & Ambience Engine)             */
 /* -------------------------------------------------------------------------- */
 
-function ensureAudioContext() {
-    if (!state.soundEnabled) {
-        return null;
+function getEffectiveMasterGain() {
+    if (!state.soundEnabled || document.hidden) {
+        return 0;
+    }
+    return clamp(state.masterVolume, 0, 1);
+}
+
+function loadAudioSettings() {
+    try {
+        const raw = window.localStorage.getItem(CONFIG.audioStorageKey);
+        if (!raw) {
+            return;
+        }
+        const parsed = JSON.parse(raw);
+        if (typeof parsed.soundEnabled === "boolean") {
+            state.soundEnabled = parsed.soundEnabled;
+        }
+        if (Number.isFinite(parsed.masterVolume)) {
+            state.masterVolume = clamp(parsed.masterVolume, 0, 1);
+        }
+    } catch (_err) {
+        // Ignore storage read errors in restricted environments
+    }
+}
+
+function saveAudioSettings() {
+    try {
+        window.localStorage.setItem(
+            CONFIG.audioStorageKey,
+            JSON.stringify({
+                soundEnabled: state.soundEnabled,
+                masterVolume: state.masterVolume
+            })
+        );
+    } catch (_err) {
+        // Ignore storage write errors
+    }
+}
+
+function applyMasterGain() {
+    if (!state.audioCtx || !state.audioMasterGain) {
+        return;
+    }
+    try {
+        const target = getEffectiveMasterGain();
+        state.audioMasterGain.gain.setTargetAtTime(
+            target,
+            state.audioCtx.currentTime,
+            0.02
+        );
+    } catch (_err) {
+        // Ignore automation scheduling errors
+    }
+}
+
+function setupAudioGraph(audioCtx) {
+    if (!audioCtx || state.audioMasterGain) {
+        return;
     }
 
+    const masterGain = audioCtx.createGain();
+    masterGain.gain.setValueAtTime(getEffectiveMasterGain(), audioCtx.currentTime);
+    masterGain.connect(audioCtx.destination);
+    state.audioMasterGain = masterGain;
+
+    // Reusable 0.25s filtered white-noise buffer for mechanical ticks & clicks
+    const bufferSize = Math.max(1, Math.floor(audioCtx.sampleRate * 0.25));
+    const noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+    const data = noiseBuffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i += 1) {
+        data[i] = Math.random() * 2 - 1;
+    }
+    state.audioNoiseBuffer = noiseBuffer;
+
+    // Subtle warm attic clockwork ambience drone routed through low-pass filter
+    const ambOsc = audioCtx.createOscillator();
+    const ambFilter = audioCtx.createBiquadFilter();
+    const ambGain = audioCtx.createGain();
+
+    ambOsc.type = "triangle";
+    ambOsc.frequency.setValueAtTime(58, audioCtx.currentTime);
+    ambFilter.type = "lowpass";
+    ambFilter.frequency.setValueAtTime(175, audioCtx.currentTime);
+    ambGain.gain.setValueAtTime(0.0001, audioCtx.currentTime);
+
+    ambOsc.connect(ambFilter);
+    ambFilter.connect(ambGain);
+    ambGain.connect(masterGain);
+    ambOsc.start();
+
+    state.audioAmbienceOsc = ambOsc;
+    state.audioAmbienceFilter = ambFilter;
+    state.audioAmbienceGain = ambGain;
+}
+
+function unlockAudioFromGesture() {
     try {
         const AudioContextClass = window.AudioContext || window.webkitAudioContext;
         if (!AudioContextClass) {
@@ -710,10 +816,20 @@ function ensureAudioContext() {
 
         if (!state.audioCtx) {
             state.audioCtx = new AudioContextClass();
+            setupAudioGraph(state.audioCtx);
         }
 
         if (state.audioCtx.state === "suspended") {
-            state.audioCtx.resume().catch(() => { });
+            state.audioCtx
+                .resume()
+                .then(() => {
+                    state.audioUnlocked = true;
+                    applyMasterGain();
+                })
+                .catch(() => { });
+        } else {
+            state.audioUnlocked = true;
+            applyMasterGain();
         }
 
         return state.audioCtx;
@@ -722,13 +838,53 @@ function ensureAudioContext() {
     }
 }
 
-function playTone(freq, duration, type = "triangle", gainPeak = 0.08, delay = 0) {
-    if (!state.soundEnabled) {
+function ensureAudioContext(allowCreate = false) {
+    if (!state.soundEnabled || state.masterVolume <= 0) {
+        return null;
+    }
+
+    if (!state.audioCtx && !allowCreate && !state.audioUnlocked) {
+        return null;
+    }
+
+    try {
+        if (!state.audioCtx && allowCreate) {
+            return unlockAudioFromGesture();
+        }
+
+        if (!state.audioCtx) {
+            return null;
+        }
+
+        setupAudioGraph(state.audioCtx);
+
+        if (state.audioCtx.state === "suspended") {
+            if (allowCreate || state.audioUnlocked) {
+                state.audioCtx.resume().catch(() => { });
+            }
+            return null;
+        }
+
+        return state.audioCtx;
+    } catch (_err) {
+        return null;
+    }
+}
+
+function playTone(
+    freq,
+    duration,
+    type = "triangle",
+    gainPeak = 0.08,
+    delay = 0,
+    endFreq = null
+) {
+    if (!state.soundEnabled || state.masterVolume <= 0) {
         return;
     }
 
     const audioCtx = ensureAudioContext();
-    if (!audioCtx) {
+    if (!audioCtx || !state.audioMasterGain) {
         return;
     }
 
@@ -738,29 +894,153 @@ function playTone(freq, duration, type = "triangle", gainPeak = 0.08, delay = 0)
         const gain = audioCtx.createGain();
 
         osc.type = type;
-        osc.frequency.setValueAtTime(freq, startTime);
+        osc.frequency.setValueAtTime(Math.max(20, freq), startTime);
+        if (endFreq !== null && endFreq > 0) {
+            osc.frequency.exponentialRampToValueAtTime(endFreq, startTime + duration);
+        }
 
         gain.gain.setValueAtTime(0.0001, startTime);
-        gain.gain.exponentialRampToValueAtTime(gainPeak, startTime + 0.01);
+        gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, gainPeak), startTime + 0.01);
         gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
 
         osc.connect(gain);
-        gain.connect(audioCtx.destination);
+        gain.connect(state.audioMasterGain);
 
         osc.start(startTime);
-        osc.stop(startTime + duration + 0.02);
+        osc.stop(startTime + duration + 0.025);
     } catch (_err) {
         // Ignore audio errors on restricted environments
     }
 }
 
+function playNoiseBurst(
+    duration = 0.03,
+    filterFreq = 1600,
+    gainPeak = 0.035,
+    filterType = "bandpass",
+    delay = 0
+) {
+    if (!state.soundEnabled || state.masterVolume <= 0) {
+        return;
+    }
+
+    const audioCtx = ensureAudioContext();
+    if (!audioCtx || !state.audioMasterGain || !state.audioNoiseBuffer) {
+        return;
+    }
+
+    try {
+        const startTime = audioCtx.currentTime + delay;
+        const src = audioCtx.createBufferSource();
+        const filter = audioCtx.createBiquadFilter();
+        const gain = audioCtx.createGain();
+
+        src.buffer = state.audioNoiseBuffer;
+        filter.type = filterType;
+        filter.frequency.setValueAtTime(filterFreq, startTime);
+        filter.Q.setValueAtTime(2.2, startTime);
+
+        gain.gain.setValueAtTime(0.0001, startTime);
+        gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, gainPeak), startTime + 0.004);
+        gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+
+        src.connect(filter);
+        filter.connect(gain);
+        gain.connect(state.audioMasterGain);
+
+        src.start(startTime);
+        src.stop(startTime + duration + 0.015);
+    } catch (_err) {
+        // Ignore restricted audio playback errors
+    }
+}
+
+function playPendulumTickSound(isTick, mechIndex = 0) {
+    const pitchShift = 1 + mechIndex * 0.08;
+    const baseFreq = (isTick ? 880 : 660) * pitchShift;
+    playNoiseBurst(0.022, isTick ? 2100 : 1550, isTick ? 0.034 : 0.026, "bandpass");
+    playTone(baseFreq, 0.032, "triangle", isTick ? 0.036 : 0.028, 0, baseFreq * 0.72);
+}
+
 function playMenuClickSound() {
-    playTone(620, 0.07, "triangle", 0.06);
+    unlockAudioFromGesture();
+    playNoiseBurst(0.02, 2300, 0.03, "bandpass");
+    playTone(700, 0.055, "triangle", 0.055, 0, 440);
 }
 
 function playCuckooChime() {
-    playTone(784, 0.14, "sine", 0.07, 0);
-    playTone(659.25, 0.2, "sine", 0.07, 0.12);
+    unlockAudioFromGesture();
+    playTone(784, 0.16, "sine", 0.065, 0);
+    playTone(1568, 0.12, "sine", 0.022, 0);
+    playTone(659.25, 0.22, "sine", 0.068, 0.12);
+    playTone(1318.5, 0.15, "sine", 0.02, 0.12);
+}
+
+function playCuckooWarningChime() {
+    playTone(988, 0.065, "sine", 0.028, 0);
+    playTone(784, 0.095, "sine", 0.028, 0.075);
+}
+
+function playNodeSnapSound(nodeIndex) {
+    const freq = nodeIndex === 0 ? 740 : nodeIndex === 1 ? 610 : 490;
+    playNoiseBurst(0.02, 1900, 0.025, "bandpass");
+    playTone(freq, 0.075, "triangle", 0.055, 0, freq * 0.92);
+}
+
+function playPlatformTurnSound(isRiding) {
+    const peak = isRiding ? 0.038 : 0.016;
+    playNoiseBurst(0.026, 950, peak * 0.75, "bandpass");
+    playTone(isRiding ? 195 : 165, 0.06, "triangle", peak, 0, 128);
+}
+
+function playPlatformGlidePulse() {
+    playNoiseBurst(0.035, 680, 0.018, "bandpass");
+    playTone(142, 0.045, "sine", 0.016, 0, 132);
+}
+
+function playLevelCompletionSound(levelNumber = 1) {
+    const root = levelNumber === 2 ? 587.33 : 523.25;
+    const notes = [root, root * 1.25, root * 1.5, root * 2];
+    notes.forEach((freq, idx) => {
+        const delay = idx * 0.1;
+        playTone(freq, idx === notes.length - 1 ? 0.42 : 0.16, "sine", 0.075, delay);
+        playTone(freq * 2, 0.18, "triangle", 0.022, delay);
+    });
+}
+
+function updateClockworkAmbience(dt) {
+    const canPlayAmbience =
+        state.audioUnlocked &&
+        state.soundEnabled &&
+        state.masterVolume > 0 &&
+        !document.hidden &&
+        state.audioCtx &&
+        state.audioCtx.state === "running";
+
+    if (state.audioCtx && state.audioAmbienceGain) {
+        const targetAmb = canPlayAmbience
+            ? state.currentScreen === "level"
+                ? 0.022
+                : 0.014
+            : 0.0001;
+        state.audioAmbienceGain.gain.setTargetAtTime(
+            targetAmb,
+            state.audioCtx.currentTime,
+            0.08
+        );
+    }
+
+    if (!canPlayAmbience || state.isPaused) {
+        return;
+    }
+
+    state.audioAmbienceTickTimer += dt;
+    if (state.audioAmbienceTickTimer >= 0.78) {
+        state.audioAmbienceTickTimer -= 0.78;
+        const alt = Math.floor(state.elapsedTime / 0.78) % 2 === 0;
+        playNoiseBurst(0.014, alt ? 2500 : 1950, 0.011, "bandpass");
+        playTone(alt ? 1320 : 1040, 0.018, "sine", 0.008);
+    }
 }
 
 /* -------------------------------------------------------------------------- */
@@ -1652,7 +1932,7 @@ function selectWeightNode(nodeIndex, announce = true, mechId = state.activeMecha
 
     const pendulum = getMetronomePendulum(targetMechId);
     spawnSnapFeedback(pendulum, node, mechDef);
-    playTone(node.id === 0 ? 740 : node.id === 1 ? 610 : 490, 0.06, "triangle", 0.05);
+    playNodeSnapSound(node.id);
 
     if (changed && state.ui.hudLevelBpm) {
         state.ui.hudLevelBpm.classList.add("is-tempo-changed");
@@ -1832,6 +2112,8 @@ function resetLevelEntities() {
     }));
     state.levelGears = LEVEL_ATTIC_LAYOUT.gears.map((gear) => ({ ...gear }));
     state.landingPuffs = [];
+    state.platformGlideSoundTimer = 0;
+    state.platformPrevVelSign = {};
     state.cuckooClockTime = 0;
     state.cuckooBlockCooldown = 0;
     state.cuckooLastPhases = {};
@@ -2039,7 +2321,9 @@ function detectGround(player) {
     return false;
 }
 
-function updateMovingPlatforms() {
+function updateMovingPlatforms(dt = 0) {
+    let isRidingActive = false;
+
     for (const solid of getActiveSolids()) {
         if (!solid.isMoving) {
             continue;
@@ -2057,12 +2341,35 @@ function updateMovingPlatforms() {
         solid.x = nextX;
         solid.y = nextY;
 
-        if (state.player.onGround && state.player.standingPlatformId === solid.id) {
+        const isRiding =
+            state.player.onGround && state.player.standingPlatformId === solid.id;
+        if (isRiding) {
+            isRidingActive = true;
             state.player.x += solid.dx;
             state.player.y += solid.dy;
             resolvePlayerCollisions("x");
             resolvePlayerCollisions("y");
         }
+
+        const motion = Math.abs(solid.dx) > Math.abs(solid.dy) ? solid.dx : solid.dy;
+        const velSign = motion > 0.02 ? 1 : motion < -0.02 ? -1 : 0;
+        const prevSign = state.platformPrevVelSign[solid.id];
+        if (prevSign && velSign && prevSign !== velSign) {
+            playPlatformTurnSound(isRiding);
+        }
+        if (velSign !== 0) {
+            state.platformPrevVelSign[solid.id] = velSign;
+        }
+    }
+
+    if (isRidingActive && dt > 0) {
+        state.platformGlideSoundTimer += dt;
+        if (state.platformGlideSoundTimer >= 0.24) {
+            state.platformGlideSoundTimer = 0;
+            playPlatformGlidePulse();
+        }
+    } else {
+        state.platformGlideSoundTimer = 0;
     }
 }
 
@@ -4026,9 +4333,7 @@ function triggerLevelSuccess() {
         state.ui.hudObjective.textContent = "Exit Door Reached!";
     }
 
-    playTone(523.25, 0.14, "sine", 0.08, 0);
-    playTone(659.25, 0.14, "sine", 0.08, 0.1);
-    playTone(783.99, 0.24, "sine", 0.09, 0.2);
+    playLevelCompletionSound(state.activeLevel);
 
     const isLevel1 = state.activeLevel === 1;
     const isLevel2 = state.activeLevel === 2;
@@ -4173,7 +4478,8 @@ function updateMetronome(dt) {
             const currSin = Math.sin(mech.phase);
             if ((prevSin < 0 && currSin >= 0) || (prevSin > 0 && currSin <= 0)) {
                 const isTick = prevSin < 0 && currSin >= 0;
-                playTone(isTick ? 880 : 660, 0.028, "triangle", isTick ? 0.032 : 0.024);
+                const mechIndex = CONFIG.metronome.mechanismOrder.indexOf(mechId);
+                playPendulumTickSound(isTick, Math.max(0, mechIndex));
             }
         }
     }
@@ -4193,8 +4499,7 @@ function updateCuckooObstacles(dt) {
         const obsState = getCuckooObstacleState(obs, state.cuckooClockTime);
         const prevPhase = state.cuckooLastPhases[obs.id];
         if (prevPhase && prevPhase !== obsState.phase && obsState.phase === "warning") {
-            playTone(988, 0.06, "sine", 0.025, 0);
-            playTone(784, 0.08, "sine", 0.025, 0.07);
+            playCuckooWarningChime();
         }
         state.cuckooLastPhases[obs.id] = obsState.phase;
     }
@@ -4206,6 +4511,7 @@ function updateCuckooObstacles(dt) {
 
 function update(dt) {
     state.elapsedTime += dt;
+    updateClockworkAmbience(dt);
 
     const targetClockXRatio =
         state.currentScreen === "menu" && state.width >= 860 ? 0.31 : 0.5;
@@ -4225,7 +4531,7 @@ function update(dt) {
                 updateCuckooObstacles(dt);
             }
             updateMetronome(dt);
-            updateMovingPlatforms();
+            updateMovingPlatforms(dt);
 
             for (const gear of state.levelGears) {
                 gear.rotation += gear.speed * dt;
@@ -4482,29 +4788,78 @@ function showScreen(screenName) {
 
 function updateSoundUI() {
     const isOn = state.soundEnabled;
+    const volumePct = Math.round(clamp(state.masterVolume, 0, 1) * 100);
 
     if (state.ui.btnSound) {
         state.ui.btnSound.setAttribute("aria-pressed", String(isOn));
     }
 
     if (state.ui.soundStatus) {
-        state.ui.soundStatus.textContent = isOn ? "ON" : "OFF";
+        state.ui.soundStatus.textContent = isOn ? "UNMUTED" : "MUTED";
         state.ui.soundStatus.classList.toggle("is-on", isOn);
         state.ui.soundStatus.classList.toggle("is-off", !isOn);
     }
 
     if (state.ui.btnHudSound) {
-        state.ui.btnHudSound.textContent = isOn ? "Sound: ON" : "Sound: OFF";
-        state.ui.btnHudSound.setAttribute("aria-pressed", String(isOn));
+        state.ui.btnHudSound.textContent = isOn ? "Mute" : "Unmute";
+        state.ui.btnHudSound.setAttribute("aria-pressed", String(!isOn));
+        state.ui.btnHudSound.classList.toggle("is-active-toggle", !isOn);
+    }
+
+    if (state.ui.sliderMasterVolume) {
+        state.ui.sliderMasterVolume.value = String(volumePct);
+    }
+    if (state.ui.menuVolumeValue) {
+        state.ui.menuVolumeValue.textContent = isOn ? `${volumePct}%` : "Muted";
+    }
+    if (state.ui.sliderHudVolume) {
+        state.ui.sliderHudVolume.value = String(volumePct);
+    }
+    if (state.ui.hudVolumeValue) {
+        state.ui.hudVolumeValue.textContent = isOn ? `${volumePct}%` : "Mute";
     }
 }
 
-function toggleSound() {
-    state.soundEnabled = !state.soundEnabled;
+function setMasterVolume(normalizedVolume, fromGesture = false) {
+    state.masterVolume = clamp(normalizedVolume, 0, 1);
+    if (state.masterVolume > 0 && !state.soundEnabled && fromGesture) {
+        state.soundEnabled = true;
+    }
+    if (fromGesture) {
+        unlockAudioFromGesture();
+    }
+    applyMasterGain();
     updateSoundUI();
+    saveAudioSettings();
+}
 
+function muteSound() {
+    if (!state.soundEnabled) {
+        return;
+    }
+    state.soundEnabled = false;
+    applyMasterGain();
+    updateSoundUI();
+    saveAudioSettings();
+}
+
+function unmuteSound() {
+    unlockAudioFromGesture();
+    state.soundEnabled = true;
+    if (state.masterVolume <= 0) {
+        state.masterVolume = 0.5;
+    }
+    applyMasterGain();
+    updateSoundUI();
+    saveAudioSettings();
+    playCuckooChime();
+}
+
+function toggleSound() {
     if (state.soundEnabled) {
-        playCuckooChime();
+        muteSound();
+    } else {
+        unmuteSound();
     }
 
     if (
@@ -4672,10 +5027,14 @@ function bindUI() {
     state.ui.btnInstructions = document.getElementById("btn-instructions");
     state.ui.btnSound = document.getElementById("btn-sound");
     state.ui.soundStatus = document.getElementById("sound-status");
+    state.ui.sliderMasterVolume = document.getElementById("slider-master-volume");
+    state.ui.menuVolumeValue = document.getElementById("menu-volume-value");
     state.ui.btnLevelsBack = document.getElementById("btn-levels-back");
     state.ui.btnInstructionsBack = document.getElementById("btn-instructions-back");
     state.ui.btnLevelBack = document.getElementById("btn-level-back");
     state.ui.btnHudSound = document.getElementById("btn-hud-sound");
+    state.ui.sliderHudVolume = document.getElementById("slider-hud-volume");
+    state.ui.hudVolumeValue = document.getElementById("hud-volume-value");
     state.ui.btnPause = document.getElementById("btn-pause");
     state.ui.btnRestart = document.getElementById("btn-restart");
     state.ui.btnMechSelect = document.getElementById("btn-mech-select");
@@ -4735,6 +5094,22 @@ function bindUI() {
         state.ui.btnHudSound.addEventListener("click", toggleSound);
     }
 
+    for (const slider of [state.ui.sliderMasterVolume, state.ui.sliderHudVolume]) {
+        if (!slider) {
+            continue;
+        }
+        slider.addEventListener("input", (event) => {
+            const pct = Number(event.target.value);
+            setMasterVolume(pct / 100, true);
+        });
+        slider.addEventListener("change", (event) => {
+            playMenuClickSound();
+            if (typeof event.target.blur === "function") {
+                event.target.blur();
+            }
+        });
+    }
+
     if (state.ui.btnLevelsBack) {
         state.ui.btnLevelsBack.addEventListener("click", () => {
             playMenuClickSound();
@@ -4761,15 +5136,24 @@ function bindUI() {
     }
 
     if (state.ui.btnRestart) {
-        state.ui.btnRestart.addEventListener("click", restartLevel);
+        state.ui.btnRestart.addEventListener("click", () => {
+            playMenuClickSound();
+            restartLevel();
+        });
     }
 
     if (state.ui.btnMechSelect) {
-        state.ui.btnMechSelect.addEventListener("click", cycleMechanism);
+        state.ui.btnMechSelect.addEventListener("click", () => {
+            playMenuClickSound();
+            cycleMechanism();
+        });
     }
 
     if (state.ui.btnWeightNode) {
-        state.ui.btnWeightNode.addEventListener("click", toggleWeightNode);
+        state.ui.btnWeightNode.addEventListener("click", () => {
+            playMenuClickSound();
+            toggleWeightNode();
+        });
     }
 
     if (state.ui.btnResume) {
@@ -4778,12 +5162,16 @@ function bindUI() {
 
     if (state.ui.btnNextLevel) {
         state.ui.btnNextLevel.addEventListener("click", () => {
+            playMenuClickSound();
             openLevel(state.activeLevel + 1);
         });
     }
 
     if (state.ui.btnOverlayRestart) {
-        state.ui.btnOverlayRestart.addEventListener("click", restartLevel);
+        state.ui.btnOverlayRestart.addEventListener("click", () => {
+            playMenuClickSound();
+            restartLevel();
+        });
     }
 
     if (state.ui.btnOverlayMenu) {
@@ -4838,8 +5226,18 @@ function stopLoop() {
 
 function handleVisibilityChange() {
     if (document.hidden) {
+        applyMasterGain();
+        if (state.audioCtx && state.audioCtx.state === "running") {
+            state.audioCtx.suspend().catch(() => { });
+        }
         stopLoop();
     } else {
+        if (state.audioCtx && state.audioUnlocked && state.soundEnabled) {
+            state.audioCtx
+                .resume()
+                .then(() => applyMasterGain())
+                .catch(() => { });
+        }
         startLoop();
     }
 }
@@ -4947,10 +5345,14 @@ function init() {
     resizeCanvas();
     state.clockCenterXRatio = state.width >= 860 ? 0.31 : 0.5;
     loadProgress();
+    loadAudioSettings();
     applyRoomFrictionProfile(CONFIG.levels[1].frictionMode);
     resetLevelEntities();
     bindUI();
 
+    window.addEventListener("pointerdown", unlockAudioFromGesture, { passive: true });
+    window.addEventListener("touchstart", unlockAudioFromGesture, { passive: true });
+    window.addEventListener("keydown", unlockAudioFromGesture, { passive: true });
     canvas.addEventListener("mousedown", handleCanvasPointerDown);
     canvas.addEventListener("mousemove", handleCanvasPointerMove);
     window.addEventListener("mouseup", finishWeightDrag);
