@@ -2042,6 +2042,9 @@ function pauseGame() {
         "Game Paused",
         "Take a breath, clockmaker. Resume when ready to keep the beat."
     );
+    if (document.activeElement && typeof document.activeElement.blur === "function") {
+        document.activeElement.blur();
+    }
 }
 
 function resumeGame() {
@@ -2308,6 +2311,14 @@ function toggleSound() {
 
     if (state.soundEnabled) {
         playCuckooChime();
+    }
+
+    if (
+        state.currentScreen === "level" &&
+        document.activeElement &&
+        typeof document.activeElement.blur === "function"
+    ) {
+        document.activeElement.blur();
     }
 }
 
