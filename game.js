@@ -56,7 +56,7 @@ const CONFIG = {
         ivory: "#f0e4cd",
         mutedIvory: "rgba(240, 228, 205, 0.65)",
         dust: "rgba(242, 210, 148, 0.42)",
-    vignette: "rgba(4, 3, 2, 0.78)",
+        vignette: "rgba(4, 3, 2, 0.78)",
         clockWood: "rgba(24, 17, 12, 0.9)",
         clockFaceDark: "rgba(18, 13, 10, 0.94)",
         clockFaceInner: "rgba(31, 22, 15, 0.92)",
@@ -142,7 +142,7 @@ const state = {
     elapsedTime: 0,
     deltaTime: 0,
     dustMotes: [],
-  ambientGears: [],
+    ambientGears: [],
     currentScreen: "menu",
     activeLevel: 1,
     soundEnabled: true,
@@ -153,9 +153,11 @@ const state = {
     keys: {
         left: false,
         right: false,
-        jump: false
+        jumpHeld: false,
+        jumpQueued: false
     },
     levelGears: [],
+    landingPuffs: [],
     player: {
         x: LEVEL_ATTIC_LAYOUT.playerSpawn.x,
         y: LEVEL_ATTIC_LAYOUT.playerSpawn.y,
@@ -163,11 +165,20 @@ const state = {
         h: 56,
         vx: 0,
         vy: 0,
-        speed: 240,
-        jumpVelocity: 590,
+        maxSpeed: 260,
+        groundAccel: 1950,
+        groundDecel: 2250,
+        airAccel: 1350,
+        airDecel: 650,
+        jumpVelocity: 630,
+        maxFallSpeed: 940,
         facing: 1,
         onGround: true,
-        walkCycle: 0
+        animState: "idle",
+        walkCycle: 0,
+        landTimer: 0,
+        squashX: 1,
+        squashY: 1
     },
     ui: {
         screens: {},
@@ -197,6 +208,13 @@ function clamp(value, min, max) {
 
 function randomRange(min, max) {
     return min + Math.random() * (max - min);
+}
+
+function moveToward(current, target, maxDelta) {
+    if (Math.abs(target - current) <= maxDelta) {
+        return target;
+    }
+    return current + Math.sign(target - current) * maxDelta;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -508,1547 +526,1723 @@ function drawDustMotes(ctx, motes, elapsedTime) {
     ctx.restore();
 }
 
-    function drawClockHand(ctx, angle, length, tailLength, width, color) {
-        ctx.save();
-        ctx.rotate(angle);
+function drawClockHand(ctx, angle, length, tailLength, width, color) {
+    ctx.save();
+    ctx.rotate(angle);
 
-        // Subtle shadow
-        ctx.strokeStyle = CONFIG.palette.clockHandShadow;
-        ctx.lineWidth = width + 2;
-        ctx.lineCap = "round";
+    // Subtle shadow
+    ctx.strokeStyle = CONFIG.palette.clockHandShadow;
+    ctx.lineWidth = width + 2;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(-tailLength, 2);
+    ctx.lineTo(length, 2);
+    ctx.stroke();
+
+    // Main hand
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    ctx.moveTo(-tailLength, 0);
+    ctx.lineTo(length, 0);
+    ctx.stroke();
+
+    // Ornate diamond tip
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(length + width * 1.4, 0);
+    ctx.lineTo(length - width * 1.1, -width * 0.9);
+    ctx.lineTo(length - width * 2.2, 0);
+    ctx.lineTo(length - width * 1.1, width * 0.9);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.restore();
+}
+
+function drawAntiqueClockBackground(ctx, width, height, elapsedTime) {
+    const minDim = Math.min(width, height);
+    const centerX = width * state.clockCenterXRatio;
+    const clockY = height * 0.43;
+    const dialRadius = clamp(minDim * 0.28, 108, 210);
+    const pendulumLength = clamp(height * 0.34, 115, 220);
+    const swingAngle = Math.sin(state.pendulumPhase) * 0.24;
+
+    ctx.save();
+
+    // Swinging brass pendulum behind the clock face
+    ctx.save();
+    ctx.translate(centerX, clockY + dialRadius * 0.45);
+    ctx.rotate(swingAngle);
+
+    // Pendulum rod
+    ctx.strokeStyle = "rgba(182, 137, 66, 0.58)";
+    ctx.lineWidth = clamp(dialRadius * 0.032, 3, 5);
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(0, pendulumLength);
+    ctx.stroke();
+
+    // Pendulum bob
+    const bobRadius = clamp(dialRadius * 0.16, 18, 34);
+    const bobGrad = ctx.createRadialGradient(
+        -bobRadius * 0.28,
+        pendulumLength - bobRadius * 0.28,
+        bobRadius * 0.1,
+        0,
+        pendulumLength,
+        bobRadius
+    );
+    bobGrad.addColorStop(0, "#f6d898");
+    bobGrad.addColorStop(0.55, CONFIG.palette.brassMid);
+    bobGrad.addColorStop(1, CONFIG.palette.brassDark);
+
+    ctx.fillStyle = bobGrad;
+    ctx.beginPath();
+    ctx.arc(0, pendulumLength, bobRadius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(229, 190, 115, 0.65)";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.restore();
+
+    // Carved cuckoo clock wooden housing & gable peak
+    const houseW = dialRadius * 2.35;
+    const houseH = dialRadius * 2.3;
+    const houseLeft = centerX - houseW * 0.5;
+    const roofPeakY = clockY - dialRadius * 1.48;
+    const eavesY = clockY - dialRadius * 0.84;
+    const houseBottom = clockY + houseH * 0.52;
+
+    ctx.fillStyle = CONFIG.palette.clockWood;
+    ctx.strokeStyle = "rgba(182, 137, 66, 0.28)";
+    ctx.lineWidth = 2;
+
+    ctx.beginPath();
+    ctx.moveTo(centerX, roofPeakY);
+    ctx.lineTo(houseLeft + houseW, eavesY);
+    ctx.lineTo(houseLeft + houseW * 0.94, houseBottom);
+    ctx.lineTo(houseLeft + houseW * 0.06, houseBottom);
+    ctx.lineTo(houseLeft, eavesY);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Small cuckoo perch door above dial
+    const doorW = dialRadius * 0.28;
+    const doorH = dialRadius * 0.26;
+    const doorX = centerX - doorW * 0.5;
+    const doorY = clockY - dialRadius * 1.18;
+    ctx.fillStyle = "#0e0a07";
+    ctx.strokeStyle = "rgba(229, 190, 115, 0.35)";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(doorX, doorY + doorH);
+    ctx.lineTo(doorX, doorY + doorH * 0.35);
+    ctx.quadraticCurveTo(centerX, doorY - doorH * 0.15, doorX + doorW, doorY + doorH * 0.35);
+    ctx.lineTo(doorX + doorW, doorY + doorH);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Outer brass bezel
+    const bezelGrad = ctx.createLinearGradient(
+        centerX - dialRadius,
+        clockY - dialRadius,
+        centerX + dialRadius,
+        clockY + dialRadius
+    );
+    bezelGrad.addColorStop(0, "rgba(229, 190, 115, 0.65)");
+    bezelGrad.addColorStop(0.5, "rgba(130, 92, 38, 0.55)");
+    bezelGrad.addColorStop(1, "rgba(229, 190, 115, 0.45)");
+
+    ctx.fillStyle = CONFIG.palette.clockFaceDark;
+    ctx.strokeStyle = bezelGrad;
+    ctx.lineWidth = clamp(dialRadius * 0.065, 6, 12);
+    ctx.beginPath();
+    ctx.arc(centerX, clockY, dialRadius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Inner dial track & skeletonized centerpiece gear
+    ctx.fillStyle = CONFIG.palette.clockFaceInner;
+    ctx.beginPath();
+    ctx.arc(centerX, clockY, dialRadius * 0.86, 0, Math.PI * 2);
+    ctx.fill();
+
+    drawGear(ctx, {
+        x: centerX,
+        y: clockY,
+        outerRadius: dialRadius * 0.48,
+        innerRadius: dialRadius * 0.15,
+        teeth: 16,
+        rotation: state.clockGearRotation
+    });
+
+    // Concentric brass hairlines
+    ctx.strokeStyle = "rgba(229, 190, 115, 0.24)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(centerX, clockY, dialRadius * 0.86, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(centerX, clockY, dialRadius * 0.62, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // 60 minute ticks
+    for (let i = 0; i < 60; i += 1) {
+        const angle = (i / 60) * Math.PI * 2 - Math.PI * 0.5;
+        const isHour = i % 5 === 0;
+        const innerR = dialRadius * (isHour ? 0.79 : 0.82);
+        const outerR = dialRadius * 0.86;
+
+        ctx.strokeStyle = isHour ? "rgba(229, 190, 115, 0.72)" : CONFIG.palette.clockTick;
+        ctx.lineWidth = isHour ? 2 : 1;
         ctx.beginPath();
-        ctx.moveTo(-tailLength, 2);
-        ctx.lineTo(length, 2);
+        ctx.moveTo(centerX + Math.cos(angle) * innerR, clockY + Math.sin(angle) * innerR);
+        ctx.lineTo(centerX + Math.cos(angle) * outerR, clockY + Math.sin(angle) * outerR);
         ctx.stroke();
-
-        // Main hand
-        ctx.strokeStyle = color;
-        ctx.lineWidth = width;
-        ctx.beginPath();
-        ctx.moveTo(-tailLength, 0);
-        ctx.lineTo(length, 0);
-        ctx.stroke();
-
-        // Ornate diamond tip
-        ctx.fillStyle = color;
-        ctx.beginPath();
-        ctx.moveTo(length + width * 1.4, 0);
-        ctx.lineTo(length - width * 1.1, -width * 0.9);
-        ctx.lineTo(length - width * 2.2, 0);
-        ctx.lineTo(length - width * 1.1, width * 0.9);
-        ctx.closePath();
-        ctx.fill();
-
-        ctx.restore();
     }
 
-    function drawAntiqueClockBackground(ctx, width, height, elapsedTime) {
-        const minDim = Math.min(width, height);
-        const centerX = width * state.clockCenterXRatio;
-        const clockY = height * 0.43;
-        const dialRadius = clamp(minDim * 0.28, 108, 210);
-        const pendulumLength = clamp(height * 0.34, 115, 220);
-        const swingAngle = Math.sin(state.pendulumPhase) * 0.24;
+    // Roman numerals
+    const numeralSize = clamp(Math.floor(dialRadius * 0.125), 11, 22);
+    ctx.fillStyle = "rgba(240, 228, 205, 0.72)";
+    ctx.font = `600 ${numeralSize}px Georgia, "Times New Roman", serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
 
-        ctx.save();
+    for (let i = 0; i < 12; i += 1) {
+        const angle = (i / 12) * Math.PI * 2 - Math.PI * 0.5;
+        const numeralR = dialRadius * 0.7;
+        const nx = centerX + Math.cos(angle) * numeralR;
+        const ny = clockY + Math.sin(angle) * numeralR;
+        ctx.fillText(ROMAN_NUMERALS[i], nx, ny);
+    }
 
-        // Swinging brass pendulum behind the clock face
-        ctx.save();
-        ctx.translate(centerX, clockY + dialRadius * 0.45);
-        ctx.rotate(swingAngle);
+    // Clock hands using real local time with mechanical second tick
+    const now = new Date();
+    const ms = now.getMilliseconds();
+    const sec = now.getSeconds() + (ms > 880 ? (ms - 880) / 120 : 0);
+    const min = now.getMinutes() + sec / 60;
+    const hour = (now.getHours() % 12) + min / 60;
 
-        // Pendulum rod
-        ctx.strokeStyle = "rgba(182, 137, 66, 0.58)";
-        ctx.lineWidth = clamp(dialRadius * 0.032, 3, 5);
+    const hourAngle = (hour / 12) * Math.PI * 2 - Math.PI * 0.5;
+    const minAngle = (min / 60) * Math.PI * 2 - Math.PI * 0.5;
+    const secAngle = (sec / 60) * Math.PI * 2 - Math.PI * 0.5;
+
+    ctx.save();
+    ctx.translate(centerX, clockY);
+    drawClockHand(ctx, hourAngle, dialRadius * 0.46, dialRadius * 0.1, 4.5, CONFIG.palette.brassLight);
+    drawClockHand(ctx, minAngle, dialRadius * 0.68, dialRadius * 0.13, 3.2, CONFIG.palette.ivory);
+
+    // Thin sweeping/ticking second hand
+    ctx.save();
+    ctx.rotate(secAngle);
+    ctx.strokeStyle = "#d97b54";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-dialRadius * 0.18, 0);
+    ctx.lineTo(dialRadius * 0.74, 0);
+    ctx.stroke();
+    ctx.restore();
+
+    // Center brass pin
+    ctx.fillStyle = CONFIG.palette.brassLight;
+    ctx.beginPath();
+    ctx.arc(0, 0, clamp(dialRadius * 0.045, 5, 9), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = CONFIG.palette.brassDark;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.restore();
+
+    // Subtle ambient pulse ring around dial
+    const pulseAlpha = 0.07 + Math.sin(elapsedTime * 1.8) * 0.03;
+    ctx.strokeStyle = `rgba(229, 190, 115, ${pulseAlpha.toFixed(3)})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(centerX, clockY, dialRadius * 1.07, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.restore();
+}
+
+function drawTitlePlaque(
+    ctx,
+    width,
+    height,
+    elapsedTime,
+    title = "CUCKOO METRONOME",
+    subtitle = "CLOCKMAKER'S ATTIC  •  STAGE READY"
+) {
+    const centerX = width * 0.5;
+    const centerY = height * 0.48;
+    const plaqueW = clamp(width * 0.56, 260, 520);
+    const plaqueH = clamp(height * 0.24, 124, 176);
+    const plaqueX = centerX - plaqueW * 0.5;
+    const plaqueY = centerY - plaqueH * 0.5;
+
+    const shimmer = 0.72 + Math.sin(elapsedTime * 1.4) * 0.08;
+
+    ctx.save();
+
+    const bodyGrad = ctx.createLinearGradient(plaqueX, plaqueY, plaqueX, plaqueY + plaqueH);
+    bodyGrad.addColorStop(0, "rgba(33, 24, 17, 0.92)");
+    bodyGrad.addColorStop(1, "rgba(18, 13, 10, 0.96)");
+    ctx.fillStyle = bodyGrad;
+    ctx.fillRect(plaqueX, plaqueY, plaqueW, plaqueH);
+
+    ctx.strokeStyle = CONFIG.palette.brassMid;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(plaqueX, plaqueY, plaqueW, plaqueH);
+
+    ctx.strokeStyle = "rgba(229, 190, 115, 0.28)";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(plaqueX + 6, plaqueY + 6, plaqueW - 12, plaqueH - 12);
+
+    const rivetOffset = 14;
+    const rivets = [
+        [plaqueX + rivetOffset, plaqueY + rivetOffset],
+        [plaqueX + plaqueW - rivetOffset, plaqueY + rivetOffset],
+        [plaqueX + rivetOffset, plaqueY + plaqueH - rivetOffset],
+        [plaqueX + plaqueW - rivetOffset, plaqueY + plaqueH - rivetOffset]
+    ];
+    ctx.fillStyle = CONFIG.palette.brassLight;
+    for (const [rx, ry] of rivets) {
         ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.lineTo(0, pendulumLength);
+        ctx.arc(rx, ry, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+    }
+
+    const titleSize = clamp(Math.floor(plaqueW * 0.082), 20, 40);
+    const subtitleSize = clamp(Math.floor(titleSize * 0.36), 11, 14);
+
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+
+    ctx.globalAlpha = shimmer;
+    ctx.fillStyle = CONFIG.palette.brassLight;
+    ctx.font = `600 ${titleSize}px Georgia, "Times New Roman", serif`;
+    ctx.fillText(title, centerX, centerY - plaqueH * 0.1);
+
+    ctx.globalAlpha = 0.85;
+    ctx.fillStyle = CONFIG.palette.mutedIvory;
+    ctx.font = `400 ${subtitleSize}px Georgia, "Times New Roman", serif`;
+    ctx.fillText(subtitle, centerX, centerY + plaqueH * 0.22);
+
+    ctx.restore();
+}
+
+function drawVignette(ctx, width, height) {
+    const outerRadius = Math.hypot(width, height) * 0.56;
+    drawRadialGlow(ctx, width * 0.5, height * 0.5, outerRadius * 0.38, outerRadius, [
+        { offset: 0, color: "rgba(0, 0, 0, 0)" },
+        { offset: 1, color: CONFIG.palette.vignette }
+    ]);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Clockmaker Attic Environment (Single-Screen World Coordinates)             */
+/* -------------------------------------------------------------------------- */
+
+function getWorldTransform(canvasWidth, canvasHeight) {
+    const scale = Math.min(canvasWidth / WORLD.width, canvasHeight / WORLD.height);
+    const offsetX = (canvasWidth - WORLD.width * scale) * 0.5;
+    const offsetY = (canvasHeight - WORLD.height * scale) * 0.5;
+    return { scale, offsetX, offsetY };
+}
+
+function clearInputKeys() {
+    state.keys.left = false;
+    state.keys.right = false;
+    state.keys.jumpHeld = false;
+    state.keys.jumpQueued = false;
+}
+
+function resetLevelEntities() {
+    state.levelGears = LEVEL_ATTIC_LAYOUT.gears.map((gear) => ({ ...gear }));
+    state.landingPuffs = [];
+    state.player.x = LEVEL_ATTIC_LAYOUT.playerSpawn.x;
+    state.player.y = LEVEL_ATTIC_LAYOUT.playerSpawn.y;
+    state.player.vx = 0;
+    state.player.vy = 0;
+    state.player.facing = 1;
+    state.player.onGround = true;
+    state.player.animState = "idle";
+    state.player.walkCycle = 0;
+    state.player.landTimer = 0;
+    state.player.squashX = 1;
+    state.player.squashY = 1;
+    clearInputKeys();
+}
+
+function aabbOverlaps(a, b) {
+    return (
+        a.x < b.x + b.w &&
+        a.x + a.w > b.x &&
+        a.y < b.y + b.h &&
+        a.y + a.h > b.y
+    );
+}
+
+function drawRoundedRectPath(ctx, x, y, w, h, radius) {
+    const r = Math.min(radius, w * 0.5, h * 0.5);
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+}
+
+function resolvePlayerCollisions(axis) {
+    const player = state.player;
+    for (const solid of LEVEL_ATTIC_LAYOUT.solids) {
+        if (!aabbOverlaps(player, solid)) {
+            continue;
+        }
+
+        if (axis === "x") {
+            if (player.vx > 0) {
+                player.x = solid.x - player.w;
+            } else if (player.vx < 0) {
+                player.x = solid.x + solid.w;
+            }
+            player.vx = 0;
+        } else if (axis === "y") {
+            if (player.vy > 0) {
+                player.y = solid.y - player.h;
+                player.vy = 0;
+                player.onGround = true;
+            } else if (player.vy < 0) {
+                player.y = solid.y + solid.h;
+                player.vy = 0;
+            }
+        }
+    }
+}
+
+function detectGround(player) {
+    const probe = {
+        x: player.x + 1,
+        y: player.y + 1,
+        w: player.w - 2,
+        h: player.h
+    };
+    for (const solid of LEVEL_ATTIC_LAYOUT.solids) {
+        if (aabbOverlaps(probe, solid)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+function spawnLandingPuffs(x, y, count = 6) {
+    for (let i = 0; i < count; i += 1) {
+        const side = i % 2 === 0 ? -1 : 1;
+        state.landingPuffs.push({
+            x: x + randomRange(-8, 8),
+            y: y - 2,
+            vx: side * randomRange(28, 76),
+            vy: randomRange(-36, -12),
+            radius: randomRange(2.5, 4.5),
+            life: 0,
+            maxLife: randomRange(0.24, 0.38)
+        });
+    }
+}
+
+function updateLandingPuffs(dt) {
+    for (let i = state.landingPuffs.length - 1; i >= 0; i -= 1) {
+        const puff = state.landingPuffs[i];
+        puff.life += dt;
+        if (puff.life >= puff.maxLife) {
+            state.landingPuffs.splice(i, 1);
+            continue;
+        }
+        puff.x += puff.vx * dt;
+        puff.y += puff.vy * dt;
+        puff.vx *= 0.92;
+    }
+}
+
+function updatePlayer(dt) {
+    const player = state.player;
+    const wasOnGround = player.onGround;
+    const moveDir = (state.keys.right ? 1 : 0) - (state.keys.left ? 1 : 0);
+
+    // Horizontal acceleration and deceleration
+    if (moveDir !== 0) {
+        player.facing = moveDir;
+        const accel = player.onGround ? player.groundAccel : player.airAccel;
+        player.vx = moveToward(player.vx, moveDir * player.maxSpeed, accel * dt);
+    } else {
+        const decel = player.onGround ? player.groundDecel : player.airDecel;
+        player.vx = moveToward(player.vx, 0, decel * dt);
+    }
+
+    // Single-jump only when grounded (prevents double jumping)
+    if (state.keys.jumpQueued) {
+        if (player.onGround) {
+            player.vy = -player.jumpVelocity;
+            player.onGround = false;
+            player.landTimer = 0;
+            player.squashX = 0.86;
+            player.squashY = 1.16;
+            playTone(340, 0.08, "triangle", 0.045);
+        }
+        state.keys.jumpQueued = false;
+    }
+
+    // Gravity
+    player.vy = Math.min(player.vy + WORLD.gravity * dt, player.maxFallSpeed);
+
+    // Sub-stepped movement to prevent tunneling through thin platforms or walls
+    const totalDx = player.vx * dt;
+    const totalDy = player.vy * dt;
+    const steps = Math.max(
+        1,
+        Math.ceil(Math.max(Math.abs(totalDx), Math.abs(totalDy)) / 10)
+    );
+    const stepDx = totalDx / steps;
+    const stepDy = totalDy / steps;
+
+    player.onGround = false;
+    for (let step = 0; step < steps; step += 1) {
+        player.x += stepDx;
+        resolvePlayerCollisions("x");
+
+        player.y += stepDy;
+        resolvePlayerCollisions("y");
+    }
+
+    if (!player.onGround && player.vy >= 0) {
+        player.onGround = detectGround(player);
+    }
+
+    // Landing detection
+    if (!wasOnGround && player.onGround) {
+        player.landTimer = 0.16;
+        player.squashX = 1.22;
+        player.squashY = 0.82;
+        spawnLandingPuffs(player.x + player.w * 0.5, player.y + player.h, 6);
+        playTone(135, 0.06, "sine", 0.04);
+    }
+
+    if (player.landTimer > 0) {
+        player.landTimer = Math.max(0, player.landTimer - dt);
+    }
+
+    // Animation state machine: idle, walk, jump, land
+    if (!player.onGround) {
+        player.animState = "jump";
+    } else if (player.landTimer > 0) {
+        player.animState = "land";
+    } else if (Math.abs(player.vx) > 12) {
+        player.animState = "walk";
+    } else {
+        player.animState = "idle";
+    }
+
+    if (player.animState === "walk") {
+        const speedRatio = clamp(Math.abs(player.vx) / player.maxSpeed, 0.25, 1);
+        player.walkCycle += dt * (7 + speedRatio * 7);
+    } else {
+        player.walkCycle = 0;
+    }
+
+    // Smooth squash-and-stretch recovery
+    const recover = Math.min(1, dt * 13);
+    player.squashX += (1 - player.squashX) * recover;
+    player.squashY += (1 - player.squashY) * recover;
+
+    updateLandingPuffs(dt);
+}
+
+function drawAtticRoomBackground(ctx, elapsedTime) {
+    const wallGrad = ctx.createLinearGradient(0, 0, 0, WORLD.height);
+    wallGrad.addColorStop(0, "#15100c");
+    wallGrad.addColorStop(0.55, "#1f1711");
+    wallGrad.addColorStop(1, "#120d0a");
+    ctx.fillStyle = wallGrad;
+    ctx.fillRect(0, 0, WORLD.width, WORLD.height);
+
+    // Vertical timber wall boards
+    ctx.lineWidth = 1;
+    for (let x = 80; x < WORLD.width; x += 80) {
+        ctx.strokeStyle = "rgba(7, 5, 4, 0.52)";
+        ctx.beginPath();
+        ctx.moveTo(x, 68);
+        ctx.lineTo(x, 652);
         ctx.stroke();
 
-        // Pendulum bob
-        const bobRadius = clamp(dialRadius * 0.16, 18, 34);
-        const bobGrad = ctx.createRadialGradient(
-            -bobRadius * 0.28,
-            pendulumLength - bobRadius * 0.28,
-            bobRadius * 0.1,
-            0,
-            pendulumLength,
-            bobRadius
+        ctx.strokeStyle = "rgba(229, 190, 115, 0.035)";
+        ctx.beginPath();
+        ctx.moveTo(x + 2, 68);
+        ctx.lineTo(x + 2, 652);
+        ctx.stroke();
+    }
+
+    // Angled attic roof beams in background
+    ctx.save();
+    ctx.strokeStyle = "rgba(182, 137, 66, 0.14)";
+    ctx.fillStyle = "rgba(14, 10, 8, 0.72)";
+    ctx.lineWidth = 2;
+
+    ctx.beginPath();
+    ctx.moveTo(36, 68);
+    ctx.lineTo(420, 68);
+    ctx.lineTo(36, 250);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(1244, 68);
+    ctx.lineTo(860, 68);
+    ctx.lineTo(1244, 250);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Attic arched window & moonlight shaft
+    const winX = 640;
+    const winY = 172;
+    const winR = 46;
+    const glow = ctx.createRadialGradient(winX, winY, 10, winX, winY, 260);
+    glow.addColorStop(0, "rgba(164, 194, 224, 0.16)");
+    glow.addColorStop(0.5, "rgba(229, 190, 115, 0.06)");
+    glow.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(winX - 260, winY - 120, 520, 420);
+
+    ctx.fillStyle = "#19212a";
+    ctx.strokeStyle = "rgba(182, 137, 66, 0.45)";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(winX, winY, winR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.strokeStyle = "rgba(26, 19, 13, 0.9)";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(winX - winR, winY);
+    ctx.lineTo(winX + winR, winY);
+    ctx.moveTo(winX, winY - winR);
+    ctx.lineTo(winX, winY + winR);
+    ctx.stroke();
+
+    // Warm swaying hanging lantern light over left/mid attic
+    const lanternX = 320 + Math.sin(elapsedTime * 0.7) * 6;
+    const lanternGrad = ctx.createRadialGradient(lanternX, 135, 8, lanternX, 135, 290);
+    lanternGrad.addColorStop(0, "rgba(246, 192, 98, 0.2)");
+    lanternGrad.addColorStop(0.45, "rgba(218, 138, 52, 0.08)");
+    lanternGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = lanternGrad;
+    ctx.fillRect(0, 68, 700, 460);
+
+    ctx.restore();
+}
+
+function drawLevelGears(ctx, gears) {
+    for (const gear of gears) {
+        ctx.save();
+        drawGear(ctx, gear);
+        ctx.fillStyle = CONFIG.palette.brassDark;
+        ctx.strokeStyle = "rgba(229, 190, 115, 0.48)";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(gear.x, gear.y, gear.innerRadius * 0.45, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+    }
+}
+
+function drawLevelRopes(ctx, ropes, elapsedTime) {
+    ctx.save();
+    for (const rope of ropes) {
+        const sway = Math.sin(elapsedTime * 1.4 + rope.swayPhase) * 6;
+        const midY = (rope.topY + rope.bottomY) * 0.5;
+        const endX = rope.x + sway;
+
+        // Pulley bracket at ceiling
+        ctx.fillStyle = "#3b2c1d";
+        ctx.strokeStyle = "rgba(229, 190, 115, 0.5)";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(rope.x, rope.topY + 10, 9, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Braided rope body
+        ctx.strokeStyle = "#8c6d45";
+        ctx.lineWidth = 5;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(rope.x, rope.topY + 12);
+        ctx.quadraticCurveTo(rope.x + sway * 0.45, midY, endX, rope.bottomY);
+        ctx.stroke();
+
+        ctx.strokeStyle = "#caa36b";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([5, 5]);
+        ctx.beginPath();
+        ctx.moveTo(rope.x, rope.topY + 12);
+        ctx.quadraticCurveTo(rope.x + sway * 0.45, midY, endX, rope.bottomY);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Rope end ornament
+        if (rope.endStyle === "weight") {
+            ctx.fillStyle = CONFIG.palette.brassMid;
+            ctx.strokeStyle = CONFIG.palette.brassLight;
+            ctx.lineWidth = 1.2;
+            drawRoundedRectPath(ctx, endX - 8, rope.bottomY, 16, 22, 4);
+            ctx.fill();
+            ctx.stroke();
+        } else if (rope.endStyle === "tassel") {
+            ctx.fillStyle = CONFIG.palette.brassLight;
+            ctx.beginPath();
+            ctx.arc(endX, rope.bottomY + 4, 6, 0, Math.PI * 2);
+            ctx.fill();
+        } else {
+            ctx.fillStyle = "#a68254";
+            ctx.beginPath();
+            ctx.arc(endX, rope.bottomY + 2, 6, 0, Math.PI * 2);
+            ctx.fill();
+        }
+    }
+    ctx.restore();
+}
+
+function drawSmallClockHands(ctx, cx, cy, radius, speedFactor = 1) {
+    const now = new Date();
+    const sec = now.getSeconds() + now.getMilliseconds() / 1000;
+    const min = now.getMinutes() + sec / 60;
+    const hour = (now.getHours() % 12) + min / 60;
+
+    const hourA = (hour / 12) * Math.PI * 2 - Math.PI * 0.5;
+    const minA = (min / 60) * Math.PI * 2 - Math.PI * 0.5;
+    const secA = ((sec * speedFactor) / 60) * Math.PI * 2 - Math.PI * 0.5;
+
+    ctx.strokeStyle = CONFIG.palette.brassLight;
+    ctx.lineWidth = 2.4;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx + Math.cos(hourA) * radius * 0.5, cy + Math.sin(hourA) * radius * 0.5);
+    ctx.stroke();
+
+    ctx.strokeStyle = CONFIG.palette.ivory;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx + Math.cos(minA) * radius * 0.72, cy + Math.sin(minA) * radius * 0.72);
+    ctx.stroke();
+
+    ctx.strokeStyle = "#d97b54";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx + Math.cos(secA) * radius * 0.78, cy + Math.sin(secA) * radius * 0.78);
+    ctx.stroke();
+
+    ctx.fillStyle = CONFIG.palette.brassLight;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 3, 0, Math.PI * 2);
+    ctx.fill();
+}
+
+function drawLevelAntiqueClocks(ctx, clocks, elapsedTime) {
+    ctx.save();
+
+    for (const clock of clocks) {
+        if (clock.style === "grandfather") {
+            const { x, y, w, h } = clock;
+            const dialX = x + w * 0.5;
+            const dialY = y + 40;
+            const dialR = 23;
+
+            // Tall mahogany cabinet
+            ctx.fillStyle = "#2b1c12";
+            ctx.strokeStyle = "rgba(229, 190, 115, 0.45)";
+            ctx.lineWidth = 2;
+            ctx.fillRect(x, y + 18, w, h - 18);
+            ctx.strokeRect(x, y + 18, w, h - 18);
+
+            // Crown arch
+            ctx.beginPath();
+            ctx.arc(dialX, y + 20, w * 0.5, Math.PI, 0);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            // Clock dial
+            ctx.fillStyle = "#efe3cb";
+            ctx.strokeStyle = CONFIG.palette.brassMid;
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.arc(dialX, dialY, dialR, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.strokeStyle = "#2b1c12";
+            ctx.lineWidth = 1.2;
+            for (let i = 0; i < 12; i += 1) {
+                const a = (i / 12) * Math.PI * 2;
+                ctx.beginPath();
+                ctx.moveTo(dialX + Math.cos(a) * (dialR - 5), dialY + Math.sin(a) * (dialR - 5));
+                ctx.lineTo(dialX + Math.cos(a) * (dialR - 1), dialY + Math.sin(a) * (dialR - 1));
+                ctx.stroke();
+            }
+
+            // Dark hands on ivory dial
+            const sec = new Date().getSeconds() + elapsedTime * 0.01;
+            const a1 = (sec / 60) * Math.PI * 2 - Math.PI * 0.5;
+            ctx.strokeStyle = "#1b140f";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(dialX, dialY);
+            ctx.lineTo(dialX + Math.cos(a1) * 16, dialY + Math.sin(a1) * 16);
+            ctx.moveTo(dialX, dialY);
+            ctx.lineTo(dialX + Math.cos(a1 * 0.2) * 11, dialY + Math.sin(a1 * 0.2) * 11);
+            ctx.stroke();
+
+            // Glass pendulum chamber
+            const winX = x + 13;
+            const winY = y + 76;
+            const winW = w - 26;
+            const winH = h - 98;
+            ctx.fillStyle = "#110c09";
+            ctx.strokeStyle = "rgba(182, 137, 66, 0.35)";
+            ctx.lineWidth = 1.5;
+            ctx.fillRect(winX, winY, winW, winH);
+            ctx.strokeRect(winX, winY, winW, winH);
+
+            // Inner miniature pendulum
+            const bobX = dialX + Math.sin(state.pendulumPhase) * 11;
+            ctx.strokeStyle = CONFIG.palette.brassMid;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(dialX, winY + 6);
+            ctx.lineTo(bobX, winY + winH - 22);
+            ctx.stroke();
+
+            ctx.fillStyle = CONFIG.palette.brassLight;
+            ctx.beginPath();
+            ctx.arc(bobX, winY + winH - 18, 7, 0, Math.PI * 2);
+            ctx.fill();
+        } else if (clock.style === "cuckoo") {
+            const { x, y, r } = clock;
+
+            // Carved chalet housing
+            ctx.fillStyle = "#2c1e14";
+            ctx.strokeStyle = "rgba(229, 190, 115, 0.48)";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(x, y - r * 1.45);
+            ctx.lineTo(x + r * 1.28, y - r * 0.72);
+            ctx.lineTo(x + r * 1.12, y + r * 1.25);
+            ctx.lineTo(x - r * 1.12, y + r * 1.25);
+            ctx.lineTo(x - r * 1.28, y - r * 0.72);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            // Hanging brass pine-cone weights
+            const leftChainX = x - r * 0.55;
+            const rightChainX = x + r * 0.55;
+            ctx.strokeStyle = "rgba(182, 137, 66, 0.55)";
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(leftChainX, y + r * 1.25);
+            ctx.lineTo(leftChainX, y + r * 2.1);
+            ctx.moveTo(rightChainX, y + r * 1.25);
+            ctx.lineTo(rightChainX, y + r * 1.9);
+            ctx.stroke();
+
+            ctx.fillStyle = CONFIG.palette.brassMid;
+            ctx.beginPath();
+            ctx.ellipse(leftChainX, y + r * 2.18, 5, 11, 0, 0, Math.PI * 2);
+            ctx.ellipse(rightChainX, y + r * 1.98, 5, 11, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Dial
+            ctx.fillStyle = "#16100c";
+            ctx.strokeStyle = CONFIG.palette.brassLight;
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(x, y + 6, r * 0.72, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            drawSmallClockHands(ctx, x, y + 6, r * 0.68, 1);
+        } else {
+            const { x, y, r } = clock;
+            ctx.fillStyle = "#17110d";
+            ctx.strokeStyle = CONFIG.palette.brassMid;
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.arc(x, y, r, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.strokeStyle = "rgba(229, 190, 115, 0.25)";
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.arc(x, y, r * 0.8, 0, Math.PI * 2);
+            ctx.stroke();
+
+            drawSmallClockHands(ctx, x, y, r * 0.78, 1);
+        }
+    }
+
+    ctx.restore();
+}
+
+function drawLevelPendulums(ctx, pendulums) {
+    ctx.save();
+
+    for (const p of pendulums) {
+        const angle = Math.sin(state.pendulumPhase + p.phaseOffset) * p.maxAngle;
+        const bobX = p.pivotX + Math.sin(angle) * p.length;
+        const bobY = p.pivotY + Math.cos(angle) * p.length;
+
+        // Escapement pivot mount
+        ctx.fillStyle = "#4b361f";
+        ctx.strokeStyle = CONFIG.palette.brassLight;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(p.pivotX, p.pivotY + 6, 11, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Swing arc guide
+        ctx.strokeStyle = "rgba(229, 190, 115, 0.1)";
+        ctx.lineWidth = 1;
+        ctx.setLineDash([4, 6]);
+        ctx.beginPath();
+        ctx.arc(
+            p.pivotX,
+            p.pivotY,
+            p.length,
+            Math.PI * 0.5 - p.maxAngle,
+            Math.PI * 0.5 + p.maxAngle
         );
-        bobGrad.addColorStop(0, "#f6d898");
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Brass rod
+        ctx.strokeStyle = CONFIG.palette.brassMid;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(p.pivotX, p.pivotY + 6);
+        ctx.lineTo(bobX, bobY);
+        ctx.stroke();
+
+        // Polished pendulum bob
+        const bobGrad = ctx.createRadialGradient(
+            bobX - p.bobRadius * 0.3,
+            bobY - p.bobRadius * 0.3,
+            2,
+            bobX,
+            bobY,
+            p.bobRadius
+        );
+        bobGrad.addColorStop(0, "#fae2a8");
         bobGrad.addColorStop(0.55, CONFIG.palette.brassMid);
         bobGrad.addColorStop(1, CONFIG.palette.brassDark);
 
         ctx.fillStyle = bobGrad;
-        ctx.beginPath();
-        ctx.arc(0, pendulumLength, bobRadius, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = "rgba(229, 190, 115, 0.65)";
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
-        ctx.restore();
-
-        // Carved cuckoo clock wooden housing & gable peak
-        const houseW = dialRadius * 2.35;
-        const houseH = dialRadius * 2.3;
-        const houseLeft = centerX - houseW * 0.5;
-        const roofPeakY = clockY - dialRadius * 1.48;
-        const eavesY = clockY - dialRadius * 0.84;
-        const houseBottom = clockY + houseH * 0.52;
-
-        ctx.fillStyle = CONFIG.palette.clockWood;
-        ctx.strokeStyle = "rgba(182, 137, 66, 0.28)";
-        ctx.lineWidth = 2;
-
-        ctx.beginPath();
-        ctx.moveTo(centerX, roofPeakY);
-        ctx.lineTo(houseLeft + houseW, eavesY);
-        ctx.lineTo(houseLeft + houseW * 0.94, houseBottom);
-        ctx.lineTo(houseLeft + houseW * 0.06, houseBottom);
-        ctx.lineTo(houseLeft, eavesY);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-
-        // Small cuckoo perch door above dial
-        const doorW = dialRadius * 0.28;
-        const doorH = dialRadius * 0.26;
-        const doorX = centerX - doorW * 0.5;
-        const doorY = clockY - dialRadius * 1.18;
-        ctx.fillStyle = "#0e0a07";
-        ctx.strokeStyle = "rgba(229, 190, 115, 0.35)";
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.moveTo(doorX, doorY + doorH);
-        ctx.lineTo(doorX, doorY + doorH * 0.35);
-        ctx.quadraticCurveTo(centerX, doorY - doorH * 0.15, doorX + doorW, doorY + doorH * 0.35);
-        ctx.lineTo(doorX + doorW, doorY + doorH);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-
-        // Outer brass bezel
-        const bezelGrad = ctx.createLinearGradient(
-            centerX - dialRadius,
-            clockY - dialRadius,
-            centerX + dialRadius,
-            clockY + dialRadius
-        );
-        bezelGrad.addColorStop(0, "rgba(229, 190, 115, 0.65)");
-        bezelGrad.addColorStop(0.5, "rgba(130, 92, 38, 0.55)");
-        bezelGrad.addColorStop(1, "rgba(229, 190, 115, 0.45)");
-
-        ctx.fillStyle = CONFIG.palette.clockFaceDark;
-        ctx.strokeStyle = bezelGrad;
-        ctx.lineWidth = clamp(dialRadius * 0.065, 6, 12);
-        ctx.beginPath();
-        ctx.arc(centerX, clockY, dialRadius, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-
-        // Inner dial track & skeletonized centerpiece gear
-        ctx.fillStyle = CONFIG.palette.clockFaceInner;
-        ctx.beginPath();
-        ctx.arc(centerX, clockY, dialRadius * 0.86, 0, Math.PI * 2);
-        ctx.fill();
-
-        drawGear(ctx, {
-            x: centerX,
-            y: clockY,
-            outerRadius: dialRadius * 0.48,
-            innerRadius: dialRadius * 0.15,
-            teeth: 16,
-            rotation: state.clockGearRotation
-        });
-
-        // Concentric brass hairlines
-        ctx.strokeStyle = "rgba(229, 190, 115, 0.24)";
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.arc(centerX, clockY, dialRadius * 0.86, 0, Math.PI * 2);
-        ctx.stroke();
-
-        ctx.beginPath();
-        ctx.arc(centerX, clockY, dialRadius * 0.62, 0, Math.PI * 2);
-        ctx.stroke();
-
-        // 60 minute ticks
-        for (let i = 0; i < 60; i += 1) {
-            const angle = (i / 60) * Math.PI * 2 - Math.PI * 0.5;
-            const isHour = i % 5 === 0;
-            const innerR = dialRadius * (isHour ? 0.79 : 0.82);
-            const outerR = dialRadius * 0.86;
-
-            ctx.strokeStyle = isHour ? "rgba(229, 190, 115, 0.72)" : CONFIG.palette.clockTick;
-            ctx.lineWidth = isHour ? 2 : 1;
-            ctx.beginPath();
-            ctx.moveTo(centerX + Math.cos(angle) * innerR, clockY + Math.sin(angle) * innerR);
-            ctx.lineTo(centerX + Math.cos(angle) * outerR, clockY + Math.sin(angle) * outerR);
-            ctx.stroke();
-        }
-
-        // Roman numerals
-        const numeralSize = clamp(Math.floor(dialRadius * 0.125), 11, 22);
-        ctx.fillStyle = "rgba(240, 228, 205, 0.72)";
-        ctx.font = `600 ${numeralSize}px Georgia, "Times New Roman", serif`;
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-
-        for (let i = 0; i < 12; i += 1) {
-            const angle = (i / 12) * Math.PI * 2 - Math.PI * 0.5;
-            const numeralR = dialRadius * 0.7;
-            const nx = centerX + Math.cos(angle) * numeralR;
-            const ny = clockY + Math.sin(angle) * numeralR;
-            ctx.fillText(ROMAN_NUMERALS[i], nx, ny);
-        }
-
-        // Clock hands using real local time with mechanical second tick
-        const now = new Date();
-        const ms = now.getMilliseconds();
-        const sec = now.getSeconds() + (ms > 880 ? (ms - 880) / 120 : 0);
-        const min = now.getMinutes() + sec / 60;
-        const hour = (now.getHours() % 12) + min / 60;
-
-        const hourAngle = (hour / 12) * Math.PI * 2 - Math.PI * 0.5;
-        const minAngle = (min / 60) * Math.PI * 2 - Math.PI * 0.5;
-        const secAngle = (sec / 60) * Math.PI * 2 - Math.PI * 0.5;
-
-        ctx.save();
-        ctx.translate(centerX, clockY);
-        drawClockHand(ctx, hourAngle, dialRadius * 0.46, dialRadius * 0.1, 4.5, CONFIG.palette.brassLight);
-        drawClockHand(ctx, minAngle, dialRadius * 0.68, dialRadius * 0.13, 3.2, CONFIG.palette.ivory);
-
-        // Thin sweeping/ticking second hand
-        ctx.save();
-        ctx.rotate(secAngle);
-        ctx.strokeStyle = "#d97b54";
-        ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        ctx.moveTo(-dialRadius * 0.18, 0);
-        ctx.lineTo(dialRadius * 0.74, 0);
-        ctx.stroke();
-        ctx.restore();
-
-        // Center brass pin
-        ctx.fillStyle = CONFIG.palette.brassLight;
-        ctx.beginPath();
-        ctx.arc(0, 0, clamp(dialRadius * 0.045, 5, 9), 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = CONFIG.palette.brassDark;
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
-        ctx.restore();
-
-        // Subtle ambient pulse ring around dial
-        const pulseAlpha = 0.07 + Math.sin(elapsedTime * 1.8) * 0.03;
-        ctx.strokeStyle = `rgba(229, 190, 115, ${pulseAlpha.toFixed(3)})`;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(centerX, clockY, dialRadius * 1.07, 0, Math.PI * 2);
-        ctx.stroke();
-
-        ctx.restore();
-    }
-
-    function drawTitlePlaque(
-        ctx,
-        width,
-        height,
-        elapsedTime,
-        title = "CUCKOO METRONOME",
-        subtitle = "CLOCKMAKER'S ATTIC  •  STAGE READY"
-    ) {
-        const centerX = width * 0.5;
-        const centerY = height * 0.48;
-        const plaqueW = clamp(width * 0.56, 260, 520);
-        const plaqueH = clamp(height * 0.24, 124, 176);
-        const plaqueX = centerX - plaqueW * 0.5;
-        const plaqueY = centerY - plaqueH * 0.5;
-
-        const shimmer = 0.72 + Math.sin(elapsedTime * 1.4) * 0.08;
-
-        ctx.save();
-
-        const bodyGrad = ctx.createLinearGradient(plaqueX, plaqueY, plaqueX, plaqueY + plaqueH);
-        bodyGrad.addColorStop(0, "rgba(33, 24, 17, 0.92)");
-        bodyGrad.addColorStop(1, "rgba(18, 13, 10, 0.96)");
-        ctx.fillStyle = bodyGrad;
-        ctx.fillRect(plaqueX, plaqueY, plaqueW, plaqueH);
-
-        ctx.strokeStyle = CONFIG.palette.brassMid;
-        ctx.lineWidth = 2;
-        ctx.strokeRect(plaqueX, plaqueY, plaqueW, plaqueH);
-
-        ctx.strokeStyle = "rgba(229, 190, 115, 0.28)";
-        ctx.lineWidth = 1;
-        ctx.strokeRect(plaqueX + 6, plaqueY + 6, plaqueW - 12, plaqueH - 12);
-
-        const rivetOffset = 14;
-        const rivets = [
-            [plaqueX + rivetOffset, plaqueY + rivetOffset],
-            [plaqueX + plaqueW - rivetOffset, plaqueY + rivetOffset],
-            [plaqueX + rivetOffset, plaqueY + plaqueH - rivetOffset],
-            [plaqueX + plaqueW - rivetOffset, plaqueY + plaqueH - rivetOffset]
-        ];
-        ctx.fillStyle = CONFIG.palette.brassLight;
-        for (const [rx, ry] of rivets) {
-            ctx.beginPath();
-            ctx.arc(rx, ry, 2.5, 0, Math.PI * 2);
-            ctx.fill();
-        }
-
-        const titleSize = clamp(Math.floor(plaqueW * 0.082), 20, 40);
-        const subtitleSize = clamp(Math.floor(titleSize * 0.36), 11, 14);
-
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-
-        ctx.globalAlpha = shimmer;
-        ctx.fillStyle = CONFIG.palette.brassLight;
-        ctx.font = `600 ${titleSize}px Georgia, "Times New Roman", serif`;
-        ctx.fillText(title, centerX, centerY - plaqueH * 0.1);
-
-        ctx.globalAlpha = 0.85;
-        ctx.fillStyle = CONFIG.palette.mutedIvory;
-        ctx.font = `400 ${subtitleSize}px Georgia, "Times New Roman", serif`;
-        ctx.fillText(subtitle, centerX, centerY + plaqueH * 0.22);
-
-        ctx.restore();
-    }
-
-    function drawVignette(ctx, width, height) {
-        const outerRadius = Math.hypot(width, height) * 0.56;
-        drawRadialGlow(ctx, width * 0.5, height * 0.5, outerRadius * 0.38, outerRadius, [
-            { offset: 0, color: "rgba(0, 0, 0, 0)" },
-            { offset: 1, color: CONFIG.palette.vignette }
-        ]);
-    }
-
-    /* -------------------------------------------------------------------------- */
-    /* Clockmaker Attic Environment (Single-Screen World Coordinates)             */
-    /* -------------------------------------------------------------------------- */
-
-    function getWorldTransform(canvasWidth, canvasHeight) {
-        const scale = Math.min(canvasWidth / WORLD.width, canvasHeight / WORLD.height);
-        const offsetX = (canvasWidth - WORLD.width * scale) * 0.5;
-        const offsetY = (canvasHeight - WORLD.height * scale) * 0.5;
-        return { scale, offsetX, offsetY };
-    }
-
-    function resetLevelEntities() {
-        state.levelGears = LEVEL_ATTIC_LAYOUT.gears.map((gear) => ({ ...gear }));
-        state.player.x = LEVEL_ATTIC_LAYOUT.playerSpawn.x;
-        state.player.y = LEVEL_ATTIC_LAYOUT.playerSpawn.y;
-        state.player.vx = 0;
-        state.player.vy = 0;
-        state.player.facing = 1;
-        state.player.onGround = true;
-        state.player.walkCycle = 0;
-        state.keys.left = false;
-        state.keys.right = false;
-        state.keys.jump = false;
-    }
-
-    function aabbOverlaps(a, b) {
-        return (
-            a.x < b.x + b.w &&
-            a.x + a.w > b.x &&
-            a.y < b.y + b.h &&
-            a.y + a.h > b.y
-        );
-    }
-
-    function drawRoundedRectPath(ctx, x, y, w, h, radius) {
-        const r = Math.min(radius, w * 0.5, h * 0.5);
-        ctx.beginPath();
-        ctx.moveTo(x + r, y);
-        ctx.lineTo(x + w - r, y);
-        ctx.quadraticCurveTo(x + w, y, x + w, y + r);
-        ctx.lineTo(x + w, y + h - r);
-        ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-        ctx.lineTo(x + r, y + h);
-        ctx.quadraticCurveTo(x, y + h, x, y + h - r);
-        ctx.lineTo(x, y + r);
-        ctx.quadraticCurveTo(x, y, x + r, y);
-        ctx.closePath();
-    }
-
-    function resolvePlayerCollisions(axis) {
-        const player = state.player;
-        for (const solid of LEVEL_ATTIC_LAYOUT.solids) {
-            if (!aabbOverlaps(player, solid)) {
-                continue;
-            }
-
-            if (axis === "x") {
-                if (player.vx > 0) {
-                    player.x = solid.x - player.w;
-                } else if (player.vx < 0) {
-                    player.x = solid.x + solid.w;
-                }
-                player.vx = 0;
-            } else if (axis === "y") {
-                if (player.vy > 0) {
-                    player.y = solid.y - player.h;
-                    player.vy = 0;
-                    player.onGround = true;
-                } else if (player.vy < 0) {
-                    player.y = solid.y + solid.h;
-                    player.vy = 0;
-                }
-            }
-        }
-    }
-
-    function updatePlayer(dt) {
-        const player = state.player;
-        const moveDir = (state.keys.right ? 1 : 0) - (state.keys.left ? 1 : 0);
-
-        player.vx = moveDir * player.speed;
-        if (moveDir !== 0) {
-            player.facing = moveDir;
-            player.walkCycle += dt * 10;
-        } else {
-            player.walkCycle = 0;
-        }
-
-        if (state.keys.jump && player.onGround) {
-            player.vy = -player.jumpVelocity;
-            player.onGround = false;
-            playTone(340, 0.08, "triangle", 0.04);
-        }
-
-        player.vy = Math.min(player.vy + WORLD.gravity * dt, 980);
-
-        player.x += player.vx * dt;
-        resolvePlayerCollisions("x");
-
-        player.onGround = false;
-        player.y += player.vy * dt;
-        resolvePlayerCollisions("y");
-    }
-
-    function drawAtticRoomBackground(ctx, elapsedTime) {
-        const wallGrad = ctx.createLinearGradient(0, 0, 0, WORLD.height);
-        wallGrad.addColorStop(0, "#15100c");
-        wallGrad.addColorStop(0.55, "#1f1711");
-        wallGrad.addColorStop(1, "#120d0a");
-        ctx.fillStyle = wallGrad;
-        ctx.fillRect(0, 0, WORLD.width, WORLD.height);
-
-        // Vertical timber wall boards
-        ctx.lineWidth = 1;
-        for (let x = 80; x < WORLD.width; x += 80) {
-            ctx.strokeStyle = "rgba(7, 5, 4, 0.52)";
-            ctx.beginPath();
-            ctx.moveTo(x, 68);
-            ctx.lineTo(x, 652);
-            ctx.stroke();
-
-            ctx.strokeStyle = "rgba(229, 190, 115, 0.035)";
-            ctx.beginPath();
-            ctx.moveTo(x + 2, 68);
-            ctx.lineTo(x + 2, 652);
-            ctx.stroke();
-        }
-
-        // Angled attic roof beams in background
-        ctx.save();
-        ctx.strokeStyle = "rgba(182, 137, 66, 0.14)";
-        ctx.fillStyle = "rgba(14, 10, 8, 0.72)";
-        ctx.lineWidth = 2;
-
-        ctx.beginPath();
-        ctx.moveTo(36, 68);
-        ctx.lineTo(420, 68);
-        ctx.lineTo(36, 250);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.beginPath();
-        ctx.moveTo(1244, 68);
-        ctx.lineTo(860, 68);
-        ctx.lineTo(1244, 250);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-
-        // Attic arched window & moonlight shaft
-        const winX = 640;
-        const winY = 172;
-        const winR = 46;
-        const glow = ctx.createRadialGradient(winX, winY, 10, winX, winY, 260);
-        glow.addColorStop(0, "rgba(164, 194, 224, 0.16)");
-        glow.addColorStop(0.5, "rgba(229, 190, 115, 0.06)");
-        glow.addColorStop(1, "rgba(0, 0, 0, 0)");
-        ctx.fillStyle = glow;
-        ctx.fillRect(winX - 260, winY - 120, 520, 420);
-
-        ctx.fillStyle = "#19212a";
-        ctx.strokeStyle = "rgba(182, 137, 66, 0.45)";
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.arc(winX, winY, winR, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.strokeStyle = "rgba(26, 19, 13, 0.9)";
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.moveTo(winX - winR, winY);
-        ctx.lineTo(winX + winR, winY);
-        ctx.moveTo(winX, winY - winR);
-        ctx.lineTo(winX, winY + winR);
-        ctx.stroke();
-
-        // Warm swaying hanging lantern light over left/mid attic
-        const lanternX = 320 + Math.sin(elapsedTime * 0.7) * 6;
-        const lanternGrad = ctx.createRadialGradient(lanternX, 135, 8, lanternX, 135, 290);
-        lanternGrad.addColorStop(0, "rgba(246, 192, 98, 0.2)");
-        lanternGrad.addColorStop(0.45, "rgba(218, 138, 52, 0.08)");
-        lanternGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
-        ctx.fillStyle = lanternGrad;
-        ctx.fillRect(0, 68, 700, 460);
-
-        ctx.restore();
-    }
-
-    function drawLevelGears(ctx, gears) {
-        for (const gear of gears) {
-            ctx.save();
-            drawGear(ctx, gear);
-            ctx.fillStyle = CONFIG.palette.brassDark;
-            ctx.strokeStyle = "rgba(229, 190, 115, 0.48)";
-            ctx.lineWidth = 1.5;
-            ctx.beginPath();
-            ctx.arc(gear.x, gear.y, gear.innerRadius * 0.45, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.stroke();
-            ctx.restore();
-        }
-    }
-
-    function drawLevelRopes(ctx, ropes, elapsedTime) {
-        ctx.save();
-        for (const rope of ropes) {
-            const sway = Math.sin(elapsedTime * 1.4 + rope.swayPhase) * 6;
-            const midY = (rope.topY + rope.bottomY) * 0.5;
-            const endX = rope.x + sway;
-
-            // Pulley bracket at ceiling
-            ctx.fillStyle = "#3b2c1d";
-            ctx.strokeStyle = "rgba(229, 190, 115, 0.5)";
-            ctx.lineWidth = 1.5;
-            ctx.beginPath();
-            ctx.arc(rope.x, rope.topY + 10, 9, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.stroke();
-
-            // Braided rope body
-            ctx.strokeStyle = "#8c6d45";
-            ctx.lineWidth = 5;
-            ctx.lineCap = "round";
-            ctx.beginPath();
-            ctx.moveTo(rope.x, rope.topY + 12);
-            ctx.quadraticCurveTo(rope.x + sway * 0.45, midY, endX, rope.bottomY);
-            ctx.stroke();
-
-            ctx.strokeStyle = "#caa36b";
-            ctx.lineWidth = 2;
-            ctx.setLineDash([5, 5]);
-            ctx.beginPath();
-            ctx.moveTo(rope.x, rope.topY + 12);
-            ctx.quadraticCurveTo(rope.x + sway * 0.45, midY, endX, rope.bottomY);
-            ctx.stroke();
-            ctx.setLineDash([]);
-
-            // Rope end ornament
-            if (rope.endStyle === "weight") {
-                ctx.fillStyle = CONFIG.palette.brassMid;
-                ctx.strokeStyle = CONFIG.palette.brassLight;
-                ctx.lineWidth = 1.2;
-                drawRoundedRectPath(ctx, endX - 8, rope.bottomY, 16, 22, 4);
-                ctx.fill();
-                ctx.stroke();
-            } else if (rope.endStyle === "tassel") {
-                ctx.fillStyle = CONFIG.palette.brassLight;
-                ctx.beginPath();
-                ctx.arc(endX, rope.bottomY + 4, 6, 0, Math.PI * 2);
-                ctx.fill();
-            } else {
-                ctx.fillStyle = "#a68254";
-                ctx.beginPath();
-                ctx.arc(endX, rope.bottomY + 2, 6, 0, Math.PI * 2);
-                ctx.fill();
-            }
-        }
-        ctx.restore();
-    }
-
-    function drawSmallClockHands(ctx, cx, cy, radius, speedFactor = 1) {
-        const now = new Date();
-        const sec = now.getSeconds() + now.getMilliseconds() / 1000;
-        const min = now.getMinutes() + sec / 60;
-        const hour = (now.getHours() % 12) + min / 60;
-
-        const hourA = (hour / 12) * Math.PI * 2 - Math.PI * 0.5;
-        const minA = (min / 60) * Math.PI * 2 - Math.PI * 0.5;
-        const secA = ((sec * speedFactor) / 60) * Math.PI * 2 - Math.PI * 0.5;
-
         ctx.strokeStyle = CONFIG.palette.brassLight;
-        ctx.lineWidth = 2.4;
-        ctx.lineCap = "round";
-        ctx.beginPath();
-        ctx.moveTo(cx, cy);
-        ctx.lineTo(cx + Math.cos(hourA) * radius * 0.5, cy + Math.sin(hourA) * radius * 0.5);
-        ctx.stroke();
-
-        ctx.strokeStyle = CONFIG.palette.ivory;
         ctx.lineWidth = 1.8;
         ctx.beginPath();
-        ctx.moveTo(cx, cy);
-        ctx.lineTo(cx + Math.cos(minA) * radius * 0.72, cy + Math.sin(minA) * radius * 0.72);
-        ctx.stroke();
-
-        ctx.strokeStyle = "#d97b54";
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.moveTo(cx, cy);
-        ctx.lineTo(cx + Math.cos(secA) * radius * 0.78, cy + Math.sin(secA) * radius * 0.78);
-        ctx.stroke();
-
-        ctx.fillStyle = CONFIG.palette.brassLight;
-        ctx.beginPath();
-        ctx.arc(cx, cy, 3, 0, Math.PI * 2);
+        ctx.arc(bobX, bobY, p.bobRadius, 0, Math.PI * 2);
         ctx.fill();
+        ctx.stroke();
     }
 
-    function drawLevelAntiqueClocks(ctx, clocks, elapsedTime) {
-        ctx.save();
+    ctx.restore();
+}
 
-        for (const clock of clocks) {
-            if (clock.style === "grandfather") {
-                const { x, y, w, h } = clock;
-                const dialX = x + w * 0.5;
-                const dialY = y + 40;
-                const dialR = 23;
+function drawLevelWallsAndFloor(ctx, solids) {
+    ctx.save();
 
-                // Tall mahogany cabinet
-                ctx.fillStyle = "#2b1c12";
-                ctx.strokeStyle = "rgba(229, 190, 115, 0.45)";
-                ctx.lineWidth = 2;
-                ctx.fillRect(x, y + 18, w, h - 18);
-                ctx.strokeRect(x, y + 18, w, h - 18);
+    for (const solid of solids) {
+        if (solid.type === "floor") {
+            const floorGrad = ctx.createLinearGradient(0, solid.y, 0, solid.y + solid.h);
+            floorGrad.addColorStop(0, "#3b291b");
+            floorGrad.addColorStop(0.18, "#2a1d13");
+            floorGrad.addColorStop(1, "#140e0a");
+            ctx.fillStyle = floorGrad;
+            ctx.fillRect(solid.x, solid.y, solid.w, solid.h);
 
-                // Crown arch
-                ctx.beginPath();
-                ctx.arc(dialX, y + 20, w * 0.5, Math.PI, 0);
-                ctx.closePath();
-                ctx.fill();
-                ctx.stroke();
-
-                // Clock dial
-                ctx.fillStyle = "#efe3cb";
-                ctx.strokeStyle = CONFIG.palette.brassMid;
-                ctx.lineWidth = 2.5;
-                ctx.beginPath();
-                ctx.arc(dialX, dialY, dialR, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.stroke();
-
-                ctx.strokeStyle = "#2b1c12";
-                ctx.lineWidth = 1.2;
-                for (let i = 0; i < 12; i += 1) {
-                    const a = (i / 12) * Math.PI * 2;
-                    ctx.beginPath();
-                    ctx.moveTo(dialX + Math.cos(a) * (dialR - 5), dialY + Math.sin(a) * (dialR - 5));
-                    ctx.lineTo(dialX + Math.cos(a) * (dialR - 1), dialY + Math.sin(a) * (dialR - 1));
-                    ctx.stroke();
-                }
-
-                // Dark hands on ivory dial
-                const sec = new Date().getSeconds() + elapsedTime * 0.01;
-                const a1 = (sec / 60) * Math.PI * 2 - Math.PI * 0.5;
-                ctx.strokeStyle = "#1b140f";
-                ctx.lineWidth = 2;
-                ctx.beginPath();
-                ctx.moveTo(dialX, dialY);
-                ctx.lineTo(dialX + Math.cos(a1) * 16, dialY + Math.sin(a1) * 16);
-                ctx.moveTo(dialX, dialY);
-                ctx.lineTo(dialX + Math.cos(a1 * 0.2) * 11, dialY + Math.sin(a1 * 0.2) * 11);
-                ctx.stroke();
-
-                // Glass pendulum chamber
-                const winX = x + 13;
-                const winY = y + 76;
-                const winW = w - 26;
-                const winH = h - 98;
-                ctx.fillStyle = "#110c09";
-                ctx.strokeStyle = "rgba(182, 137, 66, 0.35)";
-                ctx.lineWidth = 1.5;
-                ctx.fillRect(winX, winY, winW, winH);
-                ctx.strokeRect(winX, winY, winW, winH);
-
-                // Inner miniature pendulum
-                const bobX = dialX + Math.sin(state.pendulumPhase) * 11;
-                ctx.strokeStyle = CONFIG.palette.brassMid;
-                ctx.lineWidth = 2;
-                ctx.beginPath();
-                ctx.moveTo(dialX, winY + 6);
-                ctx.lineTo(bobX, winY + winH - 22);
-                ctx.stroke();
-
-                ctx.fillStyle = CONFIG.palette.brassLight;
-                ctx.beginPath();
-                ctx.arc(bobX, winY + winH - 18, 7, 0, Math.PI * 2);
-                ctx.fill();
-            } else if (clock.style === "cuckoo") {
-                const { x, y, r } = clock;
-
-                // Carved chalet housing
-                ctx.fillStyle = "#2c1e14";
-                ctx.strokeStyle = "rgba(229, 190, 115, 0.48)";
-                ctx.lineWidth = 2;
-                ctx.beginPath();
-                ctx.moveTo(x, y - r * 1.45);
-                ctx.lineTo(x + r * 1.28, y - r * 0.72);
-                ctx.lineTo(x + r * 1.12, y + r * 1.25);
-                ctx.lineTo(x - r * 1.12, y + r * 1.25);
-                ctx.lineTo(x - r * 1.28, y - r * 0.72);
-                ctx.closePath();
-                ctx.fill();
-                ctx.stroke();
-
-                // Hanging brass pine-cone weights
-                const leftChainX = x - r * 0.55;
-                const rightChainX = x + r * 0.55;
-                ctx.strokeStyle = "rgba(182, 137, 66, 0.55)";
-                ctx.lineWidth = 1.5;
-                ctx.beginPath();
-                ctx.moveTo(leftChainX, y + r * 1.25);
-                ctx.lineTo(leftChainX, y + r * 2.1);
-                ctx.moveTo(rightChainX, y + r * 1.25);
-                ctx.lineTo(rightChainX, y + r * 1.9);
-                ctx.stroke();
-
-                ctx.fillStyle = CONFIG.palette.brassMid;
-                ctx.beginPath();
-                ctx.ellipse(leftChainX, y + r * 2.18, 5, 11, 0, 0, Math.PI * 2);
-                ctx.ellipse(rightChainX, y + r * 1.98, 5, 11, 0, 0, Math.PI * 2);
-                ctx.fill();
-
-                // Dial
-                ctx.fillStyle = "#16100c";
-                ctx.strokeStyle = CONFIG.palette.brassLight;
-                ctx.lineWidth = 3;
-                ctx.beginPath();
-                ctx.arc(x, y + 6, r * 0.72, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.stroke();
-
-                drawSmallClockHands(ctx, x, y + 6, r * 0.68, 1);
-            } else {
-                const { x, y, r } = clock;
-                ctx.fillStyle = "#17110d";
-                ctx.strokeStyle = CONFIG.palette.brassMid;
-                ctx.lineWidth = 4;
-                ctx.beginPath();
-                ctx.arc(x, y, r, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.stroke();
-
-                ctx.strokeStyle = "rgba(229, 190, 115, 0.25)";
-                ctx.lineWidth = 1;
-                ctx.beginPath();
-                ctx.arc(x, y, r * 0.8, 0, Math.PI * 2);
-                ctx.stroke();
-
-                drawSmallClockHands(ctx, x, y, r * 0.78, 1);
-            }
-        }
-
-        ctx.restore();
-    }
-
-    function drawLevelPendulums(ctx, pendulums) {
-        ctx.save();
-
-        for (const p of pendulums) {
-            const angle = Math.sin(state.pendulumPhase + p.phaseOffset) * p.maxAngle;
-            const bobX = p.pivotX + Math.sin(angle) * p.length;
-            const bobY = p.pivotY + Math.cos(angle) * p.length;
-
-            // Escapement pivot mount
-            ctx.fillStyle = "#4b361f";
-            ctx.strokeStyle = CONFIG.palette.brassLight;
-            ctx.lineWidth = 1.6;
-            ctx.beginPath();
-            ctx.arc(p.pivotX, p.pivotY + 6, 11, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.stroke();
-
-            // Swing arc guide
-            ctx.strokeStyle = "rgba(229, 190, 115, 0.1)";
-            ctx.lineWidth = 1;
-            ctx.setLineDash([4, 6]);
-            ctx.beginPath();
-            ctx.arc(
-                p.pivotX,
-                p.pivotY,
-                p.length,
-                Math.PI * 0.5 - p.maxAngle,
-                Math.PI * 0.5 + p.maxAngle
-            );
-            ctx.stroke();
-            ctx.setLineDash([]);
-
-            // Brass rod
-            ctx.strokeStyle = CONFIG.palette.brassMid;
-            ctx.lineWidth = 4;
-            ctx.beginPath();
-            ctx.moveTo(p.pivotX, p.pivotY + 6);
-            ctx.lineTo(bobX, bobY);
-            ctx.stroke();
-
-            // Polished pendulum bob
-            const bobGrad = ctx.createRadialGradient(
-                bobX - p.bobRadius * 0.3,
-                bobY - p.bobRadius * 0.3,
-                2,
-                bobX,
-                bobY,
-                p.bobRadius
-            );
-            bobGrad.addColorStop(0, "#fae2a8");
-            bobGrad.addColorStop(0.55, CONFIG.palette.brassMid);
-            bobGrad.addColorStop(1, CONFIG.palette.brassDark);
-
-            ctx.fillStyle = bobGrad;
-            ctx.strokeStyle = CONFIG.palette.brassLight;
-            ctx.lineWidth = 1.8;
-            ctx.beginPath();
-            ctx.arc(bobX, bobY, p.bobRadius, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.stroke();
-        }
-
-        ctx.restore();
-    }
-
-    function drawLevelWallsAndFloor(ctx, solids) {
-        ctx.save();
-
-        for (const solid of solids) {
-            if (solid.type === "floor") {
-                const floorGrad = ctx.createLinearGradient(0, solid.y, 0, solid.y + solid.h);
-                floorGrad.addColorStop(0, "#3b291b");
-                floorGrad.addColorStop(0.18, "#2a1d13");
-                floorGrad.addColorStop(1, "#140e0a");
-                ctx.fillStyle = floorGrad;
-                ctx.fillRect(solid.x, solid.y, solid.w, solid.h);
-
-                // Top floorboard trim
-                ctx.fillStyle = "#563b25";
-                ctx.fillRect(solid.x, solid.y, solid.w, 6);
-                ctx.strokeStyle = "rgba(229, 190, 115, 0.38)";
-                ctx.lineWidth = 1.5;
-                ctx.beginPath();
-                ctx.moveTo(solid.x, solid.y);
-                ctx.lineTo(solid.x + solid.w, solid.y);
-                ctx.stroke();
-
-                // Floorboard plank seams & brass nails
-                ctx.strokeStyle = "rgba(10, 7, 5, 0.65)";
-                ctx.lineWidth = 1.5;
-                for (let px = 64; px < solid.w; px += 96) {
-                    ctx.beginPath();
-                    ctx.moveTo(px, solid.y + 6);
-                    ctx.lineTo(px, solid.y + solid.h);
-                    ctx.stroke();
-
-                    ctx.fillStyle = "rgba(229, 190, 115, 0.45)";
-                    ctx.beginPath();
-                    ctx.arc(px - 8, solid.y + 14, 1.8, 0, Math.PI * 2);
-                    ctx.arc(px + 8, solid.y + 14, 1.8, 0, Math.PI * 2);
-                    ctx.fill();
-                }
-            } else if (solid.type === "wall") {
-                ctx.fillStyle = "#1b130e";
-                ctx.fillRect(solid.x, solid.y, solid.w, solid.h);
-
-                ctx.strokeStyle = "rgba(182, 137, 66, 0.34)";
-                ctx.lineWidth = 1.5;
-                ctx.strokeRect(solid.x + 0.5, solid.y + 0.5, solid.w - 1, solid.h - 1);
-
-                // Timber cross-grain lines
-                ctx.strokeStyle = "rgba(8, 6, 4, 0.65)";
-                ctx.lineWidth = 1;
-                if (solid.w > solid.h) {
-                    for (let x = 80; x < solid.w; x += 120) {
-                        ctx.beginPath();
-                        ctx.moveTo(x, solid.y);
-                        ctx.lineTo(x, solid.y + solid.h);
-                        ctx.stroke();
-                    }
-                } else {
-                    for (let y = 80; y < solid.h; y += 90) {
-                        ctx.beginPath();
-                        ctx.moveTo(solid.x, y);
-                        ctx.lineTo(solid.x + solid.w, y);
-                        ctx.stroke();
-                    }
-                }
-            }
-        }
-
-        ctx.restore();
-    }
-
-    function drawWoodenPlatforms(ctx, solids) {
-        ctx.save();
-
-        for (const solid of solids) {
-            if (solid.type !== "platform") {
-                continue;
-            }
-
-            const { x, y, w, h } = solid;
-
-            // Support brackets beneath platform
-            ctx.fillStyle = "#21160e";
-            ctx.strokeStyle = "rgba(182, 137, 66, 0.25)";
-            ctx.lineWidth = 1.2;
-            const bracketInset = 18;
-            for (const bx of [x + bracketInset, x + w - bracketInset - 14]) {
-                ctx.beginPath();
-                ctx.moveTo(bx, y + h);
-                ctx.lineTo(bx + 14, y + h);
-                ctx.lineTo(bx + 7, y + h + 16);
-                ctx.closePath();
-                ctx.fill();
-                ctx.stroke();
-            }
-
-            // Wooden plank body
-            const platGrad = ctx.createLinearGradient(x, y, x, y + h);
-            platGrad.addColorStop(0, "#5c3f26");
-            platGrad.addColorStop(0.25, "#422c1b");
-            platGrad.addColorStop(1, "#261910");
-            ctx.fillStyle = platGrad;
-            drawRoundedRectPath(ctx, x, y, w, h, 4);
-            ctx.fill();
-
-            // Top bevel edge & brass trim
-            ctx.strokeStyle = "rgba(229, 190, 115, 0.52)";
+            // Top floorboard trim
+            ctx.fillStyle = "#563b25";
+            ctx.fillRect(solid.x, solid.y, solid.w, 6);
+            ctx.strokeStyle = "rgba(229, 190, 115, 0.38)";
             ctx.lineWidth = 1.5;
-            drawRoundedRectPath(ctx, x + 0.5, y + 0.5, w - 1, h - 1, 4);
+            ctx.beginPath();
+            ctx.moveTo(solid.x, solid.y);
+            ctx.lineTo(solid.x + solid.w, solid.y);
             ctx.stroke();
 
-            // Plank joint seams & corner rivets
-            ctx.strokeStyle = "rgba(12, 8, 5, 0.6)";
-            ctx.lineWidth = 1.2;
-            for (let sx = x + 64; sx < x + w - 20; sx += 64) {
+            // Floorboard plank seams & brass nails
+            ctx.strokeStyle = "rgba(10, 7, 5, 0.65)";
+            ctx.lineWidth = 1.5;
+            for (let px = 64; px < solid.w; px += 96) {
                 ctx.beginPath();
-                ctx.moveTo(sx, y + 2);
-                ctx.lineTo(sx, y + h - 2);
+                ctx.moveTo(px, solid.y + 6);
+                ctx.lineTo(px, solid.y + solid.h);
                 ctx.stroke();
-            }
 
-            ctx.fillStyle = CONFIG.palette.brassLight;
-            for (const rx of [x + 10, x + w - 10]) {
+                ctx.fillStyle = "rgba(229, 190, 115, 0.45)";
                 ctx.beginPath();
-                ctx.arc(rx, y + h * 0.5, 2.2, 0, Math.PI * 2);
+                ctx.arc(px - 8, solid.y + 14, 1.8, 0, Math.PI * 2);
+                ctx.arc(px + 8, solid.y + 14, 1.8, 0, Math.PI * 2);
                 ctx.fill();
             }
-        }
+        } else if (solid.type === "wall") {
+            ctx.fillStyle = "#1b130e";
+            ctx.fillRect(solid.x, solid.y, solid.w, solid.h);
 
-        ctx.restore();
+            ctx.strokeStyle = "rgba(182, 137, 66, 0.34)";
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(solid.x + 0.5, solid.y + 0.5, solid.w - 1, solid.h - 1);
+
+            // Timber cross-grain lines
+            ctx.strokeStyle = "rgba(8, 6, 4, 0.65)";
+            ctx.lineWidth = 1;
+            if (solid.w > solid.h) {
+                for (let x = 80; x < solid.w; x += 120) {
+                    ctx.beginPath();
+                    ctx.moveTo(x, solid.y);
+                    ctx.lineTo(x, solid.y + solid.h);
+                    ctx.stroke();
+                }
+            } else {
+                for (let y = 80; y < solid.h; y += 90) {
+                    ctx.beginPath();
+                    ctx.moveTo(solid.x, y);
+                    ctx.lineTo(solid.x + solid.w, y);
+                    ctx.stroke();
+                }
+            }
+        }
     }
 
-    function drawExitDoor(ctx, door, elapsedTime) {
-        const { x, y, w, h } = door;
-        const centerX = x + w * 0.5;
-        const archRadius = w * 0.5;
-        const pulse = 0.18 + Math.sin(elapsedTime * 2.4) * 0.06;
+    ctx.restore();
+}
 
-        ctx.save();
+function drawWoodenPlatforms(ctx, solids) {
+    ctx.save();
 
-        // Warm invitation glow around exit door
-        const doorGlow = ctx.createRadialGradient(
-            centerX,
-            y + h * 0.5,
-            10,
-            centerX,
-            y + h * 0.5,
-            w * 1.45
-        );
-        doorGlow.addColorStop(0, `rgba(244, 194, 102, ${pulse.toFixed(3)})`);
-        doorGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
-        ctx.fillStyle = doorGlow;
-        ctx.fillRect(x - w, y - 48, w * 3, h + 70);
+    for (const solid of solids) {
+        if (solid.type !== "platform") {
+            continue;
+        }
 
-        // Outer doorframe
-        ctx.fillStyle = "#3a2819";
-        ctx.strokeStyle = CONFIG.palette.brassLight;
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.moveTo(x - 6, y + h);
-        ctx.lineTo(x - 6, y + archRadius);
-        ctx.arc(centerX, y + archRadius, archRadius + 6, Math.PI, 0);
-        ctx.lineTo(x + w + 6, y + h);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
+        const { x, y, w, h } = solid;
 
-        // Oak door slab
-        const doorGrad = ctx.createLinearGradient(x, y, x + w, y);
-        doorGrad.addColorStop(0, "#4f341f");
-        doorGrad.addColorStop(0.5, "#674428");
-        doorGrad.addColorStop(1, "#3f2918");
-        ctx.fillStyle = doorGrad;
-        ctx.strokeStyle = "rgba(229, 190, 115, 0.55)";
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.moveTo(x, y + h);
-        ctx.lineTo(x, y + archRadius);
-        ctx.arc(centerX, y + archRadius, archRadius, Math.PI, 0);
-        ctx.lineTo(x + w, y + h);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-
-        // Vertical door plank lines
-        ctx.strokeStyle = "rgba(18, 12, 8, 0.55)";
-        ctx.lineWidth = 1.4;
-        for (const offset of [0.28, 0.5, 0.72]) {
-            const px = x + w * offset;
+        // Support brackets beneath platform
+        ctx.fillStyle = "#21160e";
+        ctx.strokeStyle = "rgba(182, 137, 66, 0.25)";
+        ctx.lineWidth = 1.2;
+        const bracketInset = 18;
+        for (const bx of [x + bracketInset, x + w - bracketInset - 14]) {
             ctx.beginPath();
-            ctx.moveTo(px, y + 18);
-            ctx.lineTo(px, y + h - 4);
+            ctx.moveTo(bx, y + h);
+            ctx.lineTo(bx + 14, y + h);
+            ctx.lineTo(bx + 7, y + h + 16);
+            ctx.closePath();
+            ctx.fill();
             ctx.stroke();
         }
 
-        // Small glowing peep window
-        ctx.fillStyle = "#f4c975";
-        ctx.strokeStyle = CONFIG.palette.brassDark;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(centerX, y + 44, 11, 0, Math.PI * 2);
+        // Wooden plank body
+        const platGrad = ctx.createLinearGradient(x, y, x, y + h);
+        platGrad.addColorStop(0, "#5c3f26");
+        platGrad.addColorStop(0.25, "#422c1b");
+        platGrad.addColorStop(1, "#261910");
+        ctx.fillStyle = platGrad;
+        drawRoundedRectPath(ctx, x, y, w, h, 4);
         ctx.fill();
+
+        // Top bevel edge & brass trim
+        ctx.strokeStyle = "rgba(229, 190, 115, 0.52)";
+        ctx.lineWidth = 1.5;
+        drawRoundedRectPath(ctx, x + 0.5, y + 0.5, w - 1, h - 1, 4);
         ctx.stroke();
 
-        // Brass handle & hinges
-        ctx.fillStyle = CONFIG.palette.brassLight;
-        ctx.beginPath();
-        ctx.arc(x + w - 15, y + h * 0.62, 4.5, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.fillStyle = CONFIG.palette.brassMid;
-        ctx.fillRect(x + 2, y + 48, 8, 5);
-        ctx.fillRect(x + 2, y + h - 28, 8, 5);
-
-        // EXIT plaque above door
-        const plaqueW = 62;
-        const plaqueH = 20;
-        const plaqueX = centerX - plaqueW * 0.5;
-        const plaqueY = y - 28;
-        ctx.fillStyle = "#1a130d";
-        ctx.strokeStyle = CONFIG.palette.brassLight;
-        ctx.lineWidth = 1.4;
-        drawRoundedRectPath(ctx, plaqueX, plaqueY, plaqueW, plaqueH, 4);
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.fillStyle = CONFIG.palette.brassLight;
-        ctx.font = '700 11px Georgia, "Times New Roman", serif';
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText("EXIT", centerX, plaqueY + plaqueH * 0.53);
-
-        ctx.restore();
-    }
-
-    function drawPlayer(ctx, player, elapsedTime) {
-        const cx = player.x + player.w * 0.5;
-        const bottomY = player.y + player.h;
-        const stride = player.onGround ? Math.sin(player.walkCycle) * 3 : 2;
-        const bob = player.onGround ? Math.abs(Math.sin(player.walkCycle)) * 1.5 : 0;
-
-        ctx.save();
-
-        // Ground shadow
-        if (player.onGround) {
-            ctx.fillStyle = "rgba(0, 0, 0, 0.42)";
+        // Plank joint seams & corner rivets
+        ctx.strokeStyle = "rgba(12, 8, 5, 0.6)";
+        ctx.lineWidth = 1.2;
+        for (let sx = x + 64; sx < x + w - 20; sx += 64) {
             ctx.beginPath();
-            ctx.ellipse(cx, bottomY, 15, 4.5, 0, 0, Math.PI * 2);
-            ctx.fill();
+            ctx.moveTo(sx, y + 2);
+            ctx.lineTo(sx, y + h - 2);
+            ctx.stroke();
         }
 
-        // Brass wind-up key on character's back
-        const keyX = cx - player.facing * 15;
-        const keyY = player.y + 30 - bob;
-        const keySpin = Math.cos(elapsedTime * 3.5);
-        ctx.strokeStyle = CONFIG.palette.brassLight;
-        ctx.lineWidth = 2.2;
-        ctx.beginPath();
-        ctx.moveTo(cx - player.facing * 8, keyY);
-        ctx.lineTo(keyX, keyY);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.ellipse(keyX - player.facing * 4, keyY, 3.5, Math.max(2, Math.abs(keySpin) * 6), 0, 0, Math.PI * 2);
-        ctx.stroke();
-
-        // Boots
-        ctx.fillStyle = "#2b1d14";
-        ctx.strokeStyle = CONFIG.palette.brassMid;
-        ctx.lineWidth = 1.2;
-        drawRoundedRectPath(ctx, cx - 11 + stride, bottomY - 10, 9, 10, 3);
-        ctx.fill();
-        ctx.stroke();
-        drawRoundedRectPath(ctx, cx + 2 - stride, bottomY - 10, 9, 10, 3);
-        ctx.fill();
-        ctx.stroke();
-
-        // Clockmaker coat / torso
-        const coatGrad = ctx.createLinearGradient(cx - 12, player.y + 20, cx + 12, bottomY - 8);
-        coatGrad.addColorStop(0, "#8f6132");
-        coatGrad.addColorStop(1, "#4e3319");
-        ctx.fillStyle = coatGrad;
-        ctx.strokeStyle = CONFIG.palette.brassLight;
-        ctx.lineWidth = 1.5;
-        drawRoundedRectPath(ctx, cx - 12, player.y + 21 - bob, 24, 26, 6);
-        ctx.fill();
-        ctx.stroke();
-
-        // Brass chest dial button
         ctx.fillStyle = CONFIG.palette.brassLight;
-        ctx.beginPath();
-        ctx.arc(cx + player.facing * 3, player.y + 33 - bob, 3.2, 0, Math.PI * 2);
-        ctx.fill();
+        for (const rx of [x + 10, x + w - 10]) {
+            ctx.beginPath();
+            ctx.arc(rx, y + h * 0.5, 2.2, 0, Math.PI * 2);
+            ctx.fill();
+        }
+    }
 
-        // Warm amber scarf tail
-        const scarfWave = Math.sin(elapsedTime * 3.2) * 2.5;
-        ctx.fillStyle = "#c95b3c";
-        ctx.beginPath();
-        ctx.moveTo(cx - player.facing * 6, player.y + 21 - bob);
-        ctx.lineTo(cx - player.facing * 17, player.y + 27 + scarfWave - bob);
-        ctx.lineTo(cx - player.facing * 12, player.y + 33 + scarfWave - bob);
-        ctx.closePath();
-        ctx.fill();
+    ctx.restore();
+}
 
-        // Head / brass automaton hood
-        ctx.fillStyle = "#d9b478";
-        ctx.strokeStyle = CONFIG.palette.brassDark;
-        ctx.lineWidth = 1.6;
+function drawExitDoor(ctx, door, elapsedTime) {
+    const { x, y, w, h } = door;
+    const centerX = x + w * 0.5;
+    const archRadius = w * 0.5;
+    const pulse = 0.18 + Math.sin(elapsedTime * 2.4) * 0.06;
+
+    ctx.save();
+
+    // Warm invitation glow around exit door
+    const doorGlow = ctx.createRadialGradient(
+        centerX,
+        y + h * 0.5,
+        10,
+        centerX,
+        y + h * 0.5,
+        w * 1.45
+    );
+    doorGlow.addColorStop(0, `rgba(244, 194, 102, ${pulse.toFixed(3)})`);
+    doorGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = doorGlow;
+    ctx.fillRect(x - w, y - 48, w * 3, h + 70);
+
+    // Outer doorframe
+    ctx.fillStyle = "#3a2819";
+    ctx.strokeStyle = CONFIG.palette.brassLight;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(x - 6, y + h);
+    ctx.lineTo(x - 6, y + archRadius);
+    ctx.arc(centerX, y + archRadius, archRadius + 6, Math.PI, 0);
+    ctx.lineTo(x + w + 6, y + h);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Oak door slab
+    const doorGrad = ctx.createLinearGradient(x, y, x + w, y);
+    doorGrad.addColorStop(0, "#4f341f");
+    doorGrad.addColorStop(0.5, "#674428");
+    doorGrad.addColorStop(1, "#3f2918");
+    ctx.fillStyle = doorGrad;
+    ctx.strokeStyle = "rgba(229, 190, 115, 0.55)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(x, y + h);
+    ctx.lineTo(x, y + archRadius);
+    ctx.arc(centerX, y + archRadius, archRadius, Math.PI, 0);
+    ctx.lineTo(x + w, y + h);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Vertical door plank lines
+    ctx.strokeStyle = "rgba(18, 12, 8, 0.55)";
+    ctx.lineWidth = 1.4;
+    for (const offset of [0.28, 0.5, 0.72]) {
+        const px = x + w * offset;
         ctx.beginPath();
-        ctx.arc(cx, player.y + 13 - bob, 11.5, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.moveTo(px, y + 18);
+        ctx.lineTo(px, y + h - 4);
         ctx.stroke();
-
-        // Clockmaker cap / visor brim
-        ctx.fillStyle = "#3c2818";
-        ctx.beginPath();
-        ctx.arc(cx, player.y + 10 - bob, 12, Math.PI, 0);
-        ctx.fill();
-        ctx.fillRect(cx - 12 + player.facing * 3, player.y + 8 - bob, 20, 3.5);
-
-        // Glowing brass goggles / eyes
-        const eyeX = cx + player.facing * 4.5;
-        const eyeY = player.y + 14 - bob;
-        ctx.fillStyle = "#1c130d";
-        ctx.beginPath();
-        ctx.arc(eyeX, eyeY, 4.5, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.fillStyle = "#ffe596";
-        ctx.beginPath();
-        ctx.arc(eyeX + player.facing * 0.8, eyeY, 2.3, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.restore();
     }
 
-    function renderAtticLevel(ctx) {
-        const { width, height, elapsedTime } = state;
-        const { scale, offsetX, offsetY } = getWorldTransform(width, height);
+    // Small glowing peep window
+    ctx.fillStyle = "#f4c975";
+    ctx.strokeStyle = CONFIG.palette.brassDark;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(centerX, y + 44, 11, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
 
-        // Fill outer letterbox areas seamlessly with dark attic timber
-        ctx.fillStyle = "#0b0806";
-        ctx.fillRect(0, 0, width, height);
+    // Brass handle & hinges
+    ctx.fillStyle = CONFIG.palette.brassLight;
+    ctx.beginPath();
+    ctx.arc(x + w - 15, y + h * 0.62, 4.5, 0, Math.PI * 2);
+    ctx.fill();
 
-        ctx.save();
-        ctx.translate(offsetX, offsetY);
-        ctx.scale(scale, scale);
+    ctx.fillStyle = CONFIG.palette.brassMid;
+    ctx.fillRect(x + 2, y + 48, 8, 5);
+    ctx.fillRect(x + 2, y + h - 28, 8, 5);
 
-        drawAtticRoomBackground(ctx, elapsedTime);
-        drawLevelGears(ctx, state.levelGears);
-        drawLevelRopes(ctx, LEVEL_ATTIC_LAYOUT.ropes, elapsedTime);
-        drawLevelAntiqueClocks(ctx, LEVEL_ATTIC_LAYOUT.clocks, elapsedTime);
-        drawLevelPendulums(ctx, LEVEL_ATTIC_LAYOUT.pendulums);
-        drawLevelWallsAndFloor(ctx, LEVEL_ATTIC_LAYOUT.solids);
-        drawWoodenPlatforms(ctx, LEVEL_ATTIC_LAYOUT.solids);
-        drawExitDoor(ctx, LEVEL_ATTIC_LAYOUT.exitDoor, elapsedTime);
-        drawPlayer(ctx, state.player, elapsedTime);
+    // EXIT plaque above door
+    const plaqueW = 62;
+    const plaqueH = 20;
+    const plaqueX = centerX - plaqueW * 0.5;
+    const plaqueY = y - 28;
+    ctx.fillStyle = "#1a130d";
+    ctx.strokeStyle = CONFIG.palette.brassLight;
+    ctx.lineWidth = 1.4;
+    drawRoundedRectPath(ctx, plaqueX, plaqueY, plaqueW, plaqueH, 4);
+    ctx.fill();
+    ctx.stroke();
 
-        ctx.restore();
+    ctx.fillStyle = CONFIG.palette.brassLight;
+    ctx.font = '700 11px Georgia, "Times New Roman", serif';
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("EXIT", centerX, plaqueY + plaqueH * 0.53);
 
-        drawDustMotes(ctx, state.dustMotes, elapsedTime);
-        drawVignette(ctx, width, height);
+    ctx.restore();
+}
+
+function drawLandingPuffs(ctx, puffs) {
+    if (puffs.length === 0) {
+        return;
     }
 
-    /* -------------------------------------------------------------------------- */
-    /* Core Update & Render Loop                                                  */
-    /* -------------------------------------------------------------------------- */
+    ctx.save();
+    for (const puff of puffs) {
+        const alpha = clamp(1 - puff.life / puff.maxLife, 0, 1) * 0.55;
+        ctx.fillStyle = `rgba(235, 206, 152, ${alpha.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(puff.x, puff.y, puff.radius, 0, Math.PI * 2);
+        ctx.fill();
+    }
+    ctx.restore();
+}
 
-    function update(dt) {
-        state.elapsedTime += dt;
+function drawPlayer(ctx, player, elapsedTime) {
+    const cx = player.x + player.w * 0.5;
+    const bottomY = player.y + player.h;
+    const isWalking = player.animState === "walk";
+    const isJumping = player.animState === "jump";
+    const isLanding = player.animState === "land";
 
-        const targetClockXRatio =
-            state.currentScreen === "menu" && state.width >= 860 ? 0.31 : 0.5;
-        state.clockCenterXRatio +=
-            (targetClockXRatio - state.clockCenterXRatio) * Math.min(1, dt * 7);
+    const idleBob = player.animState === "idle" ? Math.sin(elapsedTime * 2.8) * 1.1 : 0;
+    const walkBob = isWalking ? Math.abs(Math.sin(player.walkCycle)) * 2.4 : 0;
+    const bob = idleBob + walkBob;
 
-        const activeConfig = CONFIG.levels[state.activeLevel] || CONFIG.levels[1];
-        const pendulumRate =
-            state.currentScreen === "level"
-                ? (activeConfig.bpm / 60) * Math.PI
-                : 2.05;
+    const stride = isWalking ? Math.sin(player.walkCycle) * 4.5 : isLanding ? 1.5 : 0;
+    const leftBootLift = isWalking
+        ? Math.max(0, Math.sin(player.walkCycle)) * 3
+        : isJumping
+            ? (player.vy < 0 ? 4 : 2)
+            : 0;
+    const rightBootLift = isWalking
+        ? Math.max(0, -Math.sin(player.walkCycle)) * 3
+        : isJumping
+            ? (player.vy < 0 ? 2 : 4)
+            : 0;
 
-        state.pendulumPhase += pendulumRate * dt;
-        state.clockGearRotation += 0.16 * dt;
+    const lean = isJumping
+        ? clamp(player.vx * 0.0003, -0.07, 0.07)
+        : clamp(player.vx * 0.00035, -0.08, 0.08);
 
-        for (const gear of state.ambientGears) {
+    ctx.save();
+
+    // Ground shadow (shrinks subtly while jumping)
+    const shadowScale = isJumping ? 0.65 : isLanding ? 1.15 : 1;
+    ctx.fillStyle = isJumping ? "rgba(0, 0, 0, 0.24)" : "rgba(0, 0, 0, 0.42)";
+    ctx.beginPath();
+    ctx.ellipse(cx, bottomY, 15 * shadowScale, 4.5 * shadowScale, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    drawLandingPuffs(ctx, state.landingPuffs);
+
+    // Anchor squash/stretch & lean around feet
+    ctx.translate(cx, bottomY);
+    ctx.scale(player.squashX, player.squashY);
+    ctx.rotate(lean);
+
+    const bodyTop = -player.h;
+
+    // Brass wind-up key on character's back
+    const keyRate = isJumping ? 7.5 : isWalking ? 5.8 : 2.6;
+    const keyX = -player.facing * 15;
+    const keyY = bodyTop + 30 - bob;
+    const keySpin = Math.cos(elapsedTime * keyRate);
+    ctx.strokeStyle = CONFIG.palette.brassLight;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(-player.facing * 8, keyY);
+    ctx.lineTo(keyX, keyY);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(
+        keyX - player.facing * 4,
+        keyY,
+        3.5,
+        Math.max(2, Math.abs(keySpin) * 6),
+        0,
+        0,
+        Math.PI * 2
+    );
+    ctx.stroke();
+
+    // Boots (animated per idle/walk/jump/land)
+    ctx.fillStyle = "#2b1d14";
+    ctx.strokeStyle = CONFIG.palette.brassMid;
+    ctx.lineWidth = 1.2;
+    drawRoundedRectPath(ctx, -11 + stride, -10 - leftBootLift, 9, 10, 3);
+    ctx.fill();
+    ctx.stroke();
+    drawRoundedRectPath(ctx, 2 - stride, -10 - rightBootLift, 9, 10, 3);
+    ctx.fill();
+    ctx.stroke();
+
+    // Clockmaker coat / torso
+    const coatGrad = ctx.createLinearGradient(-12, bodyTop + 20, 12, -8);
+    coatGrad.addColorStop(0, "#8f6132");
+    coatGrad.addColorStop(1, "#4e3319");
+    ctx.fillStyle = coatGrad;
+    ctx.strokeStyle = CONFIG.palette.brassLight;
+    ctx.lineWidth = 1.5;
+    drawRoundedRectPath(ctx, -12, bodyTop + 21 - bob, 24, 26, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    // Brass chest dial button
+    ctx.fillStyle = CONFIG.palette.brassLight;
+    ctx.beginPath();
+    ctx.arc(player.facing * 3, bodyTop + 33 - bob, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Warm amber scarf tail (lifts during jump, flutters during walk)
+    const scarfSpeed = isWalking ? 8.5 : 3.2;
+    const scarfLift = isJumping ? clamp(-player.vy * 0.012, -6, 6) : 0;
+    const scarfWave = Math.sin(elapsedTime * scarfSpeed) * (isWalking ? 3.5 : 2.2) + scarfLift;
+    ctx.fillStyle = "#c95b3c";
+    ctx.beginPath();
+    ctx.moveTo(-player.facing * 6, bodyTop + 21 - bob);
+    ctx.lineTo(-player.facing * 17, bodyTop + 27 + scarfWave - bob);
+    ctx.lineTo(-player.facing * 12, bodyTop + 33 + scarfWave - bob);
+    ctx.closePath();
+    ctx.fill();
+
+    // Head / brass automaton hood
+    ctx.fillStyle = "#d9b478";
+    ctx.strokeStyle = CONFIG.palette.brassDark;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(0, bodyTop + 13 - bob, 11.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Clockmaker cap / visor brim
+    ctx.fillStyle = "#3c2818";
+    ctx.beginPath();
+    ctx.arc(0, bodyTop + 10 - bob, 12, Math.PI, 0);
+    ctx.fill();
+    ctx.fillRect(-12 + player.facing * 3, bodyTop + 8 - bob, 20, 3.5);
+
+    // Glowing brass goggles / eyes
+    const eyeX = player.facing * 4.5;
+    const eyeY = bodyTop + 14 - bob;
+    ctx.fillStyle = "#1c130d";
+    ctx.beginPath();
+    ctx.arc(eyeX, eyeY, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#ffe596";
+    ctx.beginPath();
+    ctx.arc(eyeX + player.facing * 0.8, eyeY, 2.3, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+}
+
+function renderAtticLevel(ctx) {
+    const { width, height, elapsedTime } = state;
+    const { scale, offsetX, offsetY } = getWorldTransform(width, height);
+
+    // Fill outer letterbox areas seamlessly with dark attic timber
+    ctx.fillStyle = "#0b0806";
+    ctx.fillRect(0, 0, width, height);
+
+    ctx.save();
+    ctx.translate(offsetX, offsetY);
+    ctx.scale(scale, scale);
+
+    drawAtticRoomBackground(ctx, elapsedTime);
+    drawLevelGears(ctx, state.levelGears);
+    drawLevelRopes(ctx, LEVEL_ATTIC_LAYOUT.ropes, elapsedTime);
+    drawLevelAntiqueClocks(ctx, LEVEL_ATTIC_LAYOUT.clocks, elapsedTime);
+    drawLevelPendulums(ctx, LEVEL_ATTIC_LAYOUT.pendulums);
+    drawLevelWallsAndFloor(ctx, LEVEL_ATTIC_LAYOUT.solids);
+    drawWoodenPlatforms(ctx, LEVEL_ATTIC_LAYOUT.solids);
+    drawExitDoor(ctx, LEVEL_ATTIC_LAYOUT.exitDoor, elapsedTime);
+    drawPlayer(ctx, state.player, elapsedTime);
+
+    ctx.restore();
+
+    drawDustMotes(ctx, state.dustMotes, elapsedTime);
+    drawVignette(ctx, width, height);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Core Update & Render Loop                                                  */
+/* -------------------------------------------------------------------------- */
+
+function update(dt) {
+    state.elapsedTime += dt;
+
+    const targetClockXRatio =
+        state.currentScreen === "menu" && state.width >= 860 ? 0.31 : 0.5;
+    state.clockCenterXRatio +=
+        (targetClockXRatio - state.clockCenterXRatio) * Math.min(1, dt * 7);
+
+    const activeConfig = CONFIG.levels[state.activeLevel] || CONFIG.levels[1];
+    const pendulumRate =
+        state.currentScreen === "level"
+            ? (activeConfig.bpm / 60) * Math.PI
+            : 2.05;
+
+    state.pendulumPhase += pendulumRate * dt;
+    state.clockGearRotation += 0.16 * dt;
+
+    for (const gear of state.ambientGears) {
+        gear.rotation += gear.speed * dt;
+    }
+
+    if (state.currentScreen === "level") {
+        for (const gear of state.levelGears) {
             gear.rotation += gear.speed * dt;
         }
-
-        if (state.currentScreen === "level") {
-            for (const gear of state.levelGears) {
-                gear.rotation += gear.speed * dt;
-            }
-            updatePlayer(dt);
-        }
-
-        for (const mote of state.dustMotes) {
-            mote.y += mote.speedY * dt;
-            if (mote.y < -10) {
-                mote.y = state.height + 10;
-                mote.x = randomRange(0, state.width);
-            }
-        }
+        updatePlayer(dt);
     }
 
-    function render(ctx) {
-        const { width, height, elapsedTime } = state;
-
-        clearCanvas(ctx, width, height);
-
-        if (state.currentScreen === "level") {
-            renderAtticLevel(ctx);
-            return;
+    for (const mote of state.dustMotes) {
+        mote.y += mote.speedY * dt;
+        if (mote.y < -10) {
+            mote.y = state.height + 10;
+            mote.x = randomRange(0, state.width);
         }
+    }
+}
 
-        drawAtticBackdrop(ctx, width, height);
+function render(ctx) {
+    const { width, height, elapsedTime } = state;
 
-        // Warm swaying attic lantern glow
-        const lanternX = width * 0.5 + Math.sin(elapsedTime * 0.45) * 14;
-        const lanternY = height * 0.26;
-        const lanternRadius = Math.max(width, height) * 0.55;
-        drawRadialGlow(ctx, lanternX, lanternY, 12, lanternRadius, [
-            { offset: 0, color: CONFIG.palette.lanternCore },
-            { offset: 0.45, color: CONFIG.palette.lanternMid },
-            { offset: 1, color: CONFIG.palette.lanternFade }
-        ]);
+    clearCanvas(ctx, width, height);
 
-        for (const gear of state.ambientGears) {
-            drawGear(ctx, gear);
-        }
-
-        drawAntiqueClockBackground(ctx, width, height, elapsedTime);
-        drawAtticBeams(ctx, width, height);
-        drawDustMotes(ctx, state.dustMotes, elapsedTime);
-        drawVignette(ctx, width, height);
+    if (state.currentScreen === "level") {
+        renderAtticLevel(ctx);
+        return;
     }
 
-    function gameLoop(timestamp) {
-        if (!state.isRunning) {
-            return;
-        }
+    drawAtticBackdrop(ctx, width, height);
 
-        if (state.lastTimestamp === 0) {
-            state.lastTimestamp = timestamp;
-        }
+    // Warm swaying attic lantern glow
+    const lanternX = width * 0.5 + Math.sin(elapsedTime * 0.45) * 14;
+    const lanternY = height * 0.26;
+    const lanternRadius = Math.max(width, height) * 0.55;
+    drawRadialGlow(ctx, lanternX, lanternY, 12, lanternRadius, [
+        { offset: 0, color: CONFIG.palette.lanternCore },
+        { offset: 0.45, color: CONFIG.palette.lanternMid },
+        { offset: 1, color: CONFIG.palette.lanternFade }
+    ]);
 
-        const rawDelta = (timestamp - state.lastTimestamp) / 1000;
-        state.deltaTime = clamp(rawDelta, 0, CONFIG.maxDeltaSeconds);
+    for (const gear of state.ambientGears) {
+        drawGear(ctx, gear);
+    }
+
+    drawAntiqueClockBackground(ctx, width, height, elapsedTime);
+    drawAtticBeams(ctx, width, height);
+    drawDustMotes(ctx, state.dustMotes, elapsedTime);
+    drawVignette(ctx, width, height);
+}
+
+function gameLoop(timestamp) {
+    if (!state.isRunning) {
+        return;
+    }
+
+    if (state.lastTimestamp === 0) {
         state.lastTimestamp = timestamp;
-
-        update(state.deltaTime);
-        render(state.ctx);
-
-        state.rafId = window.requestAnimationFrame(gameLoop);
     }
 
-    /* -------------------------------------------------------------------------- */
-    /* Menu Navigation & Button Actions                                           */
-    /* -------------------------------------------------------------------------- */
+    const rawDelta = (timestamp - state.lastTimestamp) / 1000;
+    state.deltaTime = clamp(rawDelta, 0, CONFIG.maxDeltaSeconds);
+    state.lastTimestamp = timestamp;
 
-    function showScreen(screenName) {
-        if (!state.ui.screens[screenName]) {
-            return;
-        }
+    update(state.deltaTime);
+    render(state.ctx);
 
-        state.currentScreen = screenName;
+    state.rafId = window.requestAnimationFrame(gameLoop);
+}
 
-        for (const [name, section] of Object.entries(state.ui.screens)) {
-            const isTarget = name === screenName;
-            section.classList.toggle("is-active", isTarget);
-            section.setAttribute("aria-hidden", isTarget ? "false" : "true");
-        }
+/* -------------------------------------------------------------------------- */
+/* Menu Navigation & Button Actions                                           */
+/* -------------------------------------------------------------------------- */
 
-        if (state.ui.levelFeedback) {
-            state.ui.levelFeedback.textContent = "";
-        }
+function showScreen(screenName) {
+    if (!state.ui.screens[screenName]) {
+        return;
     }
 
-    function updateSoundUI() {
-        const isOn = state.soundEnabled;
-
-        if (state.ui.btnSound) {
-            state.ui.btnSound.setAttribute("aria-pressed", String(isOn));
-        }
-
-        if (state.ui.soundStatus) {
-            state.ui.soundStatus.textContent = isOn ? "ON" : "OFF";
-            state.ui.soundStatus.classList.toggle("is-on", isOn);
-            state.ui.soundStatus.classList.toggle("is-off", !isOn);
-        }
-
-        if (state.ui.btnHudSound) {
-            state.ui.btnHudSound.textContent = isOn ? "Sound: ON" : "Sound: OFF";
-            state.ui.btnHudSound.setAttribute("aria-pressed", String(isOn));
-        }
+    if (screenName !== "level") {
+        clearInputKeys();
     }
 
-    function toggleSound() {
-        state.soundEnabled = !state.soundEnabled;
-        updateSoundUI();
+    state.currentScreen = screenName;
 
-        if (state.soundEnabled) {
-            playCuckooChime();
-        }
+    for (const [name, section] of Object.entries(state.ui.screens)) {
+        const isTarget = name === screenName;
+        section.classList.toggle("is-active", isTarget);
+        section.setAttribute("aria-hidden", isTarget ? "false" : "true");
     }
 
-    function openLevel(levelNumber) {
-        const levelConfig = CONFIG.levels[levelNumber];
-        if (!levelConfig || !levelConfig.unlocked) {
-            if (state.ui.levelFeedback) {
-                state.ui.levelFeedback.textContent =
-                    "Complete Level 1 to unlock higher clockmaker chapters.";
-            }
-            playTone(220, 0.08, "sawtooth", 0.03);
-            return;
-        }
+    if (state.ui.levelFeedback) {
+        state.ui.levelFeedback.textContent = "";
+    }
+}
 
-        state.activeLevel = levelConfig.id;
-        state.pendulumPhase = 0;
-        resetLevelEntities();
+function updateSoundUI() {
+    const isOn = state.soundEnabled;
 
-        if (state.ui.hudLevelTitle) {
-            state.ui.hudLevelTitle.textContent = `LEVEL ${levelConfig.id} — ${levelConfig.title}`;
-        }
-        if (state.ui.hudLevelBpm) {
-            state.ui.hudLevelBpm.textContent = `${levelConfig.bpm} BPM`;
-        }
+    if (state.ui.btnSound) {
+        state.ui.btnSound.setAttribute("aria-pressed", String(isOn));
+    }
 
-        if (document.activeElement && typeof document.activeElement.blur === "function") {
-            document.activeElement.blur();
-        }
+    if (state.ui.soundStatus) {
+        state.ui.soundStatus.textContent = isOn ? "ON" : "OFF";
+        state.ui.soundStatus.classList.toggle("is-on", isOn);
+        state.ui.soundStatus.classList.toggle("is-off", !isOn);
+    }
 
+    if (state.ui.btnHudSound) {
+        state.ui.btnHudSound.textContent = isOn ? "Sound: ON" : "Sound: OFF";
+        state.ui.btnHudSound.setAttribute("aria-pressed", String(isOn));
+    }
+}
+
+function toggleSound() {
+    state.soundEnabled = !state.soundEnabled;
+    updateSoundUI();
+
+    if (state.soundEnabled) {
         playCuckooChime();
-        showScreen("level");
+    }
+}
+
+function openLevel(levelNumber) {
+    const levelConfig = CONFIG.levels[levelNumber];
+    if (!levelConfig || !levelConfig.unlocked) {
+        if (state.ui.levelFeedback) {
+            state.ui.levelFeedback.textContent =
+                "Complete Level 1 to unlock higher clockmaker chapters.";
+        }
+        playTone(220, 0.08, "sawtooth", 0.03);
+        return;
     }
 
-    function handleKeyDown(event) {
-        if (event.key === "Escape" && state.currentScreen !== "menu") {
+    state.activeLevel = levelConfig.id;
+    state.pendulumPhase = 0;
+    resetLevelEntities();
+
+    if (state.ui.hudLevelTitle) {
+        state.ui.hudLevelTitle.textContent = `LEVEL ${levelConfig.id} — ${levelConfig.title}`;
+    }
+    if (state.ui.hudLevelBpm) {
+        state.ui.hudLevelBpm.textContent = `${levelConfig.bpm} BPM`;
+    }
+
+    if (document.activeElement && typeof document.activeElement.blur === "function") {
+        document.activeElement.blur();
+    }
+
+    playCuckooChime();
+    showScreen("level");
+}
+
+function handleKeyDown(event) {
+    if (event.key === "Escape" && state.currentScreen !== "menu") {
+        playMenuClickSound();
+        showScreen("menu");
+        return;
+    }
+
+    if (event.key === "m" || event.key === "M") {
+        toggleSound();
+        return;
+    }
+
+    if (state.currentScreen === "level") {
+        if (event.key === "ArrowLeft" || event.key === "a" || event.key === "A") {
+            event.preventDefault();
+            state.keys.left = true;
+        } else if (event.key === "ArrowRight" || event.key === "d" || event.key === "D") {
+            event.preventDefault();
+            state.keys.right = true;
+        } else if (event.code === "Space" || event.key === " ") {
+            event.preventDefault();
+            if (!event.repeat && !state.keys.jumpHeld) {
+                state.keys.jumpQueued = true;
+            }
+            state.keys.jumpHeld = true;
+        }
+    }
+}
+
+function handleKeyUp(event) {
+    if (event.key === "ArrowLeft" || event.key === "a" || event.key === "A") {
+        state.keys.left = false;
+    } else if (event.key === "ArrowRight" || event.key === "d" || event.key === "D") {
+        state.keys.right = false;
+    } else if (event.code === "Space" || event.key === " ") {
+        state.keys.jumpHeld = false;
+        state.keys.jumpQueued = false;
+    }
+}
+
+function bindUI() {
+    state.ui.screens = {
+        menu: document.getElementById("screen-menu"),
+        levels: document.getElementById("screen-levels"),
+        instructions: document.getElementById("screen-instructions"),
+        level: document.getElementById("screen-level")
+    };
+
+    state.ui.btnStart = document.getElementById("btn-start");
+    state.ui.btnLevels = document.getElementById("btn-levels");
+    state.ui.btnInstructions = document.getElementById("btn-instructions");
+    state.ui.btnSound = document.getElementById("btn-sound");
+    state.ui.soundStatus = document.getElementById("sound-status");
+    state.ui.btnLevelsBack = document.getElementById("btn-levels-back");
+    state.ui.btnInstructionsBack = document.getElementById("btn-instructions-back");
+    state.ui.btnLevelBack = document.getElementById("btn-level-back");
+    state.ui.btnHudSound = document.getElementById("btn-hud-sound");
+    state.ui.hudLevelTitle = document.getElementById("hud-level-title");
+    state.ui.hudLevelBpm = document.getElementById("hud-level-bpm");
+    state.ui.levelFeedback = document.getElementById("level-feedback");
+    state.ui.levelCards = Array.from(document.querySelectorAll(".level-card"));
+
+    if (state.ui.btnStart) {
+        state.ui.btnStart.addEventListener("click", () => {
+            openLevel(1);
+        });
+    }
+
+    if (state.ui.btnLevels) {
+        state.ui.btnLevels.addEventListener("click", () => {
+            playMenuClickSound();
+            showScreen("levels");
+        });
+    }
+
+    if (state.ui.btnInstructions) {
+        state.ui.btnInstructions.addEventListener("click", () => {
+            playMenuClickSound();
+            showScreen("instructions");
+        });
+    }
+
+    if (state.ui.btnSound) {
+        state.ui.btnSound.addEventListener("click", toggleSound);
+    }
+
+    if (state.ui.btnHudSound) {
+        state.ui.btnHudSound.addEventListener("click", toggleSound);
+    }
+
+    if (state.ui.btnLevelsBack) {
+        state.ui.btnLevelsBack.addEventListener("click", () => {
             playMenuClickSound();
             showScreen("menu");
-            return;
-        }
-
-        if (event.key === "m" || event.key === "M") {
-            toggleSound();
-            return;
-        }
-
-        if (state.currentScreen === "level") {
-            if (event.key === "ArrowLeft" || event.key === "a" || event.key === "A") {
-                state.keys.left = true;
-            } else if (event.key === "ArrowRight" || event.key === "d" || event.key === "D") {
-                state.keys.right = true;
-            } else if (
-                event.key === "ArrowUp" ||
-                event.key === "w" ||
-                event.key === "W" ||
-                event.key === " "
-            ) {
-                event.preventDefault();
-                state.keys.jump = true;
-            }
-        }
+        });
     }
 
-    function handleKeyUp(event) {
-        if (event.key === "ArrowLeft" || event.key === "a" || event.key === "A") {
-            state.keys.left = false;
-        } else if (event.key === "ArrowRight" || event.key === "d" || event.key === "D") {
-            state.keys.right = false;
-        } else if (
-            event.key === "ArrowUp" ||
-            event.key === "w" ||
-            event.key === "W" ||
-            event.key === " "
-        ) {
-            state.keys.jump = false;
-        }
+    if (state.ui.btnInstructionsBack) {
+        state.ui.btnInstructionsBack.addEventListener("click", () => {
+            playMenuClickSound();
+            showScreen("menu");
+        });
     }
 
-    function bindUI() {
-        state.ui.screens = {
-            menu: document.getElementById("screen-menu"),
-            levels: document.getElementById("screen-levels"),
-            instructions: document.getElementById("screen-instructions"),
-            level: document.getElementById("screen-level")
-        };
-
-        state.ui.btnStart = document.getElementById("btn-start");
-        state.ui.btnLevels = document.getElementById("btn-levels");
-        state.ui.btnInstructions = document.getElementById("btn-instructions");
-        state.ui.btnSound = document.getElementById("btn-sound");
-        state.ui.soundStatus = document.getElementById("sound-status");
-        state.ui.btnLevelsBack = document.getElementById("btn-levels-back");
-        state.ui.btnInstructionsBack = document.getElementById("btn-instructions-back");
-        state.ui.btnLevelBack = document.getElementById("btn-level-back");
-        state.ui.btnHudSound = document.getElementById("btn-hud-sound");
-        state.ui.hudLevelTitle = document.getElementById("hud-level-title");
-        state.ui.hudLevelBpm = document.getElementById("hud-level-bpm");
-        state.ui.levelFeedback = document.getElementById("level-feedback");
-        state.ui.levelCards = Array.from(document.querySelectorAll(".level-card"));
-
-        if (state.ui.btnStart) {
-            state.ui.btnStart.addEventListener("click", () => {
-                openLevel(1);
-            });
-        }
-
-        if (state.ui.btnLevels) {
-            state.ui.btnLevels.addEventListener("click", () => {
-                playMenuClickSound();
-                showScreen("levels");
-            });
-        }
-
-        if (state.ui.btnInstructions) {
-            state.ui.btnInstructions.addEventListener("click", () => {
-                playMenuClickSound();
-                showScreen("instructions");
-            });
-        }
-
-        if (state.ui.btnSound) {
-            state.ui.btnSound.addEventListener("click", toggleSound);
-        }
-
-        if (state.ui.btnHudSound) {
-            state.ui.btnHudSound.addEventListener("click", toggleSound);
-        }
-
-        if (state.ui.btnLevelsBack) {
-            state.ui.btnLevelsBack.addEventListener("click", () => {
-                playMenuClickSound();
-                showScreen("menu");
-            });
-        }
-
-        if (state.ui.btnInstructionsBack) {
-            state.ui.btnInstructionsBack.addEventListener("click", () => {
-                playMenuClickSound();
-                showScreen("menu");
-            });
-        }
-
-        if (state.ui.btnLevelBack) {
-            state.ui.btnLevelBack.addEventListener("click", () => {
-                playMenuClickSound();
-                showScreen("menu");
-            });
-        }
-
-        for (const card of state.ui.levelCards) {
-            card.addEventListener("click", () => {
-                const levelNumber = Number(card.dataset.level);
-                openLevel(levelNumber);
-            });
-        }
-
-        updateSoundUI();
-        showScreen("menu");
+    if (state.ui.btnLevelBack) {
+        state.ui.btnLevelBack.addEventListener("click", () => {
+            playMenuClickSound();
+            showScreen("menu");
+        });
     }
 
-    /* -------------------------------------------------------------------------- */
-    /* Lifecycle & Event Binding                                                  */
-    /* -------------------------------------------------------------------------- */
-
-    function startLoop() {
-        if (state.isRunning) {
-            return;
-        }
-        state.isRunning = true;
-        state.lastTimestamp = 0;
-        state.rafId = window.requestAnimationFrame(gameLoop);
+    for (const card of state.ui.levelCards) {
+        card.addEventListener("click", () => {
+            const levelNumber = Number(card.dataset.level);
+            openLevel(levelNumber);
+        });
     }
 
-    function stopLoop() {
-        state.isRunning = false;
-        if (state.rafId !== null) {
-            window.cancelAnimationFrame(state.rafId);
-            state.rafId = null;
-        }
+    updateSoundUI();
+    showScreen("menu");
+}
+
+/* -------------------------------------------------------------------------- */
+/* Lifecycle & Event Binding                                                  */
+/* -------------------------------------------------------------------------- */
+
+function startLoop() {
+    if (state.isRunning) {
+        return;
     }
+    state.isRunning = true;
+    state.lastTimestamp = 0;
+    state.rafId = window.requestAnimationFrame(gameLoop);
+}
 
-    function handleVisibilityChange() {
-        if (document.hidden) {
-            stopLoop();
-        } else {
-            startLoop();
-        }
+function stopLoop() {
+    state.isRunning = false;
+    if (state.rafId !== null) {
+        window.cancelAnimationFrame(state.rafId);
+        state.rafId = null;
     }
+}
 
-    function init() {
-        const canvas = document.getElementById("game-canvas");
-        if (!canvas) {
-            throw new Error("Could not find #game-canvas element.");
-        }
-
-        const ctx = canvas.getContext("2d");
-        if (!ctx) {
-            throw new Error("Could not acquire 2D rendering context.");
-        }
-
-        state.canvas = canvas;
-        state.ctx = ctx;
-
-        resizeCanvas();
-        state.clockCenterXRatio = state.width >= 860 ? 0.31 : 0.5;
-        resetLevelEntities();
-        bindUI();
-
-        window.addEventListener("resize", resizeCanvas);
-        window.addEventListener("keydown", handleKeyDown);
-        window.addEventListener("keyup", handleKeyUp);
-        document.addEventListener("visibilitychange", handleVisibilityChange);
-
+function handleVisibilityChange() {
+    if (document.hidden) {
+        stopLoop();
+    } else {
         startLoop();
     }
+}
 
-    window.addEventListener("DOMContentLoaded", init);
+function init() {
+    const canvas = document.getElementById("game-canvas");
+    if (!canvas) {
+        throw new Error("Could not find #game-canvas element.");
+    }
+
+    const ctx = canvas.getContext("2d");
+    if (!ctx) {
+        throw new Error("Could not acquire 2D rendering context.");
+    }
+
+    state.canvas = canvas;
+    state.ctx = ctx;
+
+    resizeCanvas();
+    state.clockCenterXRatio = state.width >= 860 ? 0.31 : 0.5;
+    resetLevelEntities();
+    bindUI();
+
+    window.addEventListener("resize", resizeCanvas);
+    window.addEventListener("keydown", handleKeyDown);
+    window.addEventListener("keyup", handleKeyUp);
+    window.addEventListener("blur", clearInputKeys);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    startLoop();
+}
+
+window.addEventListener("DOMContentLoaded", init);
