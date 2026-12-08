@@ -5314,6 +5314,8 @@ function restoreAtCheckpointOrFail(reason) {
         state.player.vy = 0;
         state.player.onGround = true;
         state.player.standingPlatformId = null;
+        detectGround(state.player);
+        state.player.onGround = true;
         clearInputKeys();
         playCuckooChime();
         spawnLandingPuffs(cp.respawnX + 16, cp.respawnY + 56, 8, "245, 212, 134");
@@ -5927,7 +5929,10 @@ function handleKeyDown(event) {
     if (state.currentScreen === "level") {
         if (
             document.activeElement &&
-            document.activeElement.type === "range" &&
+            (document.activeElement.type === "range" ||
+                document.activeElement.tagName === "BUTTON") &&
+            !state.isPaused &&
+            state.levelOutcome === null &&
             typeof document.activeElement.blur === "function"
         ) {
             document.activeElement.blur();
