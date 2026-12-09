@@ -1047,7 +1047,8 @@ kbd {
 }
 
 .hud-objectives-panel[hidden],
-.objectives-list[hidden] {
+.objectives-list[hidden],
+.objectives-show-btn[hidden] {
   display: none;
 }
 
@@ -1055,9 +1056,62 @@ kbd {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   padding-bottom: 6px;
   margin-bottom: 6px;
   border-bottom: 1px solid rgba(182, 137, 66, 0.22);
+}
+
+.objectives-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.objectives-toggle-btn,
+.objectives-show-btn {
+  pointer-events: auto;
+  touch-action: manipulation;
+  padding: 3px 8px;
+  border-radius: 5px;
+  border: 1px solid rgba(182, 137, 66, 0.48);
+  background: rgba(39, 28, 19, 0.9);
+  color: var(--ivory-text);
+  font-family: inherit;
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    border-color 160ms var(--transition-ease),
+    background-color 160ms var(--transition-ease);
+}
+
+.objectives-toggle-btn:hover,
+.objectives-toggle-btn:focus-visible,
+.objectives-show-btn:hover,
+.objectives-show-btn:focus-visible {
+  outline: none;
+  border-color: var(--brass-bright);
+  background: rgba(68, 49, 31, 0.96);
+}
+
+.objectives-show-btn {
+  position: absolute;
+  top: clamp(210px, 33vh, 264px);
+  left: clamp(44px, 3.8vw, 54px);
+  padding: 6px 11px;
+  border-radius: 7px;
+  font-size: 0.74rem;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+}
+
+.objectives-show-btn.is-level3 {
+  top: clamp(74px, 11vh, 96px);
+  left: clamp(16px, 2vw, 28px);
 }
 
 .objectives-list {
@@ -1175,6 +1229,13 @@ body.has-touch .mobile-controls-overlay {
     align-self: flex-end;
     margin-top: 6px;
     width: min(290px, 100%);
+  }
+
+  .objectives-show-btn,
+  .objectives-show-btn.is-level3 {
+    position: static;
+    align-self: flex-end;
+    margin-top: 6px;
   }
 }
 

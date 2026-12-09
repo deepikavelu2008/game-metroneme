@@ -784,6 +784,7 @@ const state = {
     activeLevel: 1,
     frictionMode: "high",
     isPaused: false,
+    objectivesPanelVisible: true,
     levelOutcome: null,
     statusBannerTimer: 0,
     lastFrictionKey: "",
@@ -925,6 +926,8 @@ const state = {
         hudObjectivesPanel: null,
         hudObjectivesTitle: null,
         hudObjectivesProgress: null,
+        btnHideObjectives: null,
+        btnShowObjectives: null,
         objectivesListLevel1: null,
         objectivesListLevel3: null,
         obj3Items: [],
@@ -4828,14 +4831,36 @@ function updateLevel1ObjectiveItem(el, isDone) {
     }
 }
 
+function setObjectivesPanelVisible(visible) {
+    state.objectivesPanelVisible = Boolean(visible);
+    const isLevel1 = state.activeLevel === 1;
+    const isLevel3 = state.activeLevel === 3;
+    const hasObjectives = isLevel1 || isLevel3;
+
+    if (state.ui.hudObjectivesPanel) {
+        state.ui.hudObjectivesPanel.hidden = !hasObjectives || !state.objectivesPanelVisible;
+    }
+    if (state.ui.btnShowObjectives) {
+        state.ui.btnShowObjectives.hidden = !hasObjectives || state.objectivesPanelVisible;
+        state.ui.btnShowObjectives.classList.toggle("is-level3", isLevel3);
+    }
+    if (document.activeElement && typeof document.activeElement.blur === "function") {
+        document.activeElement.blur();
+    }
+}
+
 function updateLevel1ObjectivesUI() {
     const isLevel1 = state.activeLevel === 1;
     const isLevel3 = state.activeLevel === 3;
     const showPanel = isLevel1 || isLevel3;
 
     if (state.ui.hudObjectivesPanel) {
-        state.ui.hudObjectivesPanel.hidden = !showPanel;
+        state.ui.hudObjectivesPanel.hidden = !showPanel || !state.objectivesPanelVisible;
         state.ui.hudObjectivesPanel.classList.toggle("is-level3", isLevel3);
+    }
+    if (state.ui.btnShowObjectives) {
+        state.ui.btnShowObjectives.hidden = !showPanel || state.objectivesPanelVisible;
+        state.ui.btnShowObjectives.classList.toggle("is-level3", isLevel3);
     }
     if (state.ui.objectivesListLevel1) {
         state.ui.objectivesListLevel1.hidden = !isLevel1;
@@ -6019,6 +6044,9 @@ function openLevel(levelNumber, isRestart = false) {
     state.pendulumPhase = 0;
     state.isPaused = false;
     state.levelOutcome = null;
+    if (!isRestart) {
+        state.objectivesPanelVisible = true;
+    }
     applyRoomFrictionProfile(levelConfig.frictionMode);
     resetLevelEntities();
     hideHudModal();
@@ -6201,6 +6229,8 @@ function bindUI() {
     state.ui.hudObjectivesPanel = document.getElementById("hud-objectives-panel");
     state.ui.hudObjectivesTitle = document.getElementById("hud-objectives-title");
     state.ui.hudObjectivesProgress = document.getElementById("hud-objectives-progress");
+    state.ui.btnHideObjectives = document.getElementById("btn-hide-objectives");
+    state.ui.btnShowObjectives = document.getElementById("btn-show-objectives");
     state.ui.objectivesListLevel1 = document.getElementById("objectives-list-level1");
     state.ui.objectivesListLevel3 = document.getElementById("objectives-list-level3");
     state.ui.obj3Items = Array.from({ length: 10 }, (_, idx) =>
@@ -6292,6 +6322,20 @@ function bindUI() {
 
     if (state.ui.btnPause) {
         state.ui.btnPause.addEventListener("click", togglePause);
+    }
+
+    if (state.ui.btnHideObjectives) {
+        state.ui.btnHideObjectives.addEventListener("click", () => {
+            playMenuClickSound();
+            setObjectivesPanelVisible(false);
+        });
+    }
+
+    if (state.ui.btnShowObjectives) {
+        state.ui.btnShowObjectives.addEventListener("click", () => {
+            playMenuClickSound();
+            setObjectivesPanelVisible(true);
+        });
     }
 
     if (state.ui.btnRestart) {

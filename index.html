@@ -323,6 +323,15 @@
           ></div>
 
           <!-- Level 1 & Level 3 Objectives Tracker -->
+          <button
+            id="btn-show-objectives"
+            class="objectives-show-btn"
+            type="button"
+            hidden
+            aria-label="Show Objectives"
+          >
+            Show Objectives
+          </button>
           <aside
             id="hud-objectives-panel"
             class="hud-objectives-panel"
@@ -330,7 +339,17 @@
           >
             <div class="objectives-header">
               <span id="hud-objectives-title" class="hud-label">OBJECTIVES</span>
-              <strong id="hud-objectives-progress" class="hud-value">0 / 5</strong>
+              <div class="objectives-header-actions">
+                <strong id="hud-objectives-progress" class="hud-value">0 / 5</strong>
+                <button
+                  id="btn-hide-objectives"
+                  class="objectives-toggle-btn"
+                  type="button"
+                  aria-label="Hide Objectives"
+                >
+                  Hide Objectives
+                </button>
+              </div>
             </div>
             <ul id="objectives-list-level1" class="objectives-list">
               <li id="obj-pendulum" class="obj-item">
